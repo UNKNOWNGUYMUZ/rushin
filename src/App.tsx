@@ -1,0 +1,1936 @@
+import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bell,
+  ChevronDown,
+  Heart,
+  Home,
+  Map,
+  Search,
+  Sparkles,
+  UserRound,
+  UsersRound,
+  ClipboardList,
+  Compass,
+  Building2,
+  Utensils,
+  LandPlot,
+  Theater,
+  Moon,
+  ShoppingBag,
+  Footprints,
+  TrainFront,
+  CarFront,
+  Bike,
+  Minus,
+  Plus,
+  Pencil,
+  Check,
+  Accessibility,
+  Download,
+  MapPin,
+  ShieldAlert,
+  CalendarDays,
+  CloudSun,
+} from 'lucide-react'
+import {
+  initialOfferSelections,
+  loadAppState,
+  saveAppState,
+  type AppState,
+  type FavoriteItem,
+  type OfferCategory,
+  type OfferSelections,
+  type SavedTrip,
+  type TripPreferences,
+} from './appState'
+import {
+  checkApi,
+  getCurrentUser,
+  loadServerState,
+  login,
+  logout,
+  mergeServerState,
+  register,
+  saveFavorite,
+  savePreferences,
+  createTrip,
+  generateItinerary,
+  getPartners,
+  getPartnerSearchUrl,
+  trackPartnerClick,
+  type Partner,
+} from './api'
+import { getVkUserInfo, isVkMiniApp, openVkLink, shareVkText, vkHaptic, type VkUser } from './vk'
+import './App.css'
+
+type Screen =
+  | 'home'
+  | 'wizard'
+  | 'offers'
+  | 'itinerary'
+  | 'routes'
+  | 'favorites'
+  | 'profile'
+
+const spb =
+  'https://live.staticflickr.com/4893/46675836932_98730c7013_b.jpg'
+const city =
+  'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/100_2066_Eastern_Bosphorus_bridge_and_Russky_Island%2C_Vladivostok_%2822203434566%29.jpg/960px-100_2066_Eastern_Bosphorus_bridge_and_Russky_Island_%2822203434566%29.jpg'
+const nature =
+  'https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Panorama_of_Lake_Baikal_%28Unsplash%29.jpg/960px-Panorama_of_Lake_Baikal_%28Unsplash%29.jpg'
+const hotel =
+  'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=900&q=85'
+const hotel2 =
+  'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=900&q=85'
+const hotel3 =
+  'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=900&q=85'
+
+function Brand() {
+  return <span className="brand"><span>ИИ</span><i>-</i><span>маршрут</span></span>
+}
+
+function formatTripDate(value: string) {
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(`${value}T00:00:00`))
+}
+
+function formatTripRange(startDate: string, endDate: string) {
+  const start = new Date(`${startDate}T00:00:00`)
+  const end = new Date(`${endDate}T00:00:00`)
+  const startMonth = new Intl.DateTimeFormat('ru-RU', { month: 'long' }).format(start)
+  const endMonth = new Intl.DateTimeFormat('ru-RU', { month: 'long' }).format(end)
+  const year = new Intl.DateTimeFormat('ru-RU', { year: 'numeric' }).format(end)
+
+  if (startMonth === endMonth && start.getFullYear() === end.getFullYear()) {
+    const endWithMonth = new Intl.DateTimeFormat('ru-RU', {
+      day: 'numeric',
+      month: 'long',
+    }).format(end)
+    return `${start.getDate()}–${endWithMonth} ${year}`
+  }
+
+  return `${formatTripDate(startDate)} – ${formatTripDate(endDate)}`
+}
+
+function formatTripDateAtOffset(startDate: string, dayOffset: number) {
+  const date = new Date(`${startDate}T00:00:00`)
+  date.setDate(date.getDate() + dayOffset)
+  return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(date)
+}
+
+function getTripDayCount(startDate: string, endDate: string) {
+  const start = new Date(`${startDate}T00:00:00`).getTime()
+  const end = new Date(`${endDate}T00:00:00`).getTime()
+  return Math.max(1, Math.round((end - start) / 86_400_000) + 1)
+}
+
+function formatDayCount(count: number) {
+  const remainder100 = count % 100
+  const remainder10 = count % 10
+  if (remainder100 >= 11 && remainder100 <= 14) return `${count} дней`
+  if (remainder10 === 1) return `${count} день`
+  if (remainder10 >= 2 && remainder10 <= 4) return `${count} дня`
+  return `${count} дней`
+}
+
+function formatNightCount(count: number) {
+  const remainder100 = count % 100
+  const remainder10 = count % 10
+  if (remainder100 >= 11 && remainder100 <= 14) return `${count} ночей`
+  if (remainder10 === 1) return `${count} ночь`
+  if (remainder10 >= 2 && remainder10 <= 4) return `${count} ночи`
+  return `${count} ночей`
+}
+
+function formatRubles(amount: number) {
+  return `${new Intl.NumberFormat('ru-RU').format(amount)} ₽`
+}
+
+function priceForGroup(price: string, guests: number) {
+  return formatRubles(amountForGroup(price, guests))
+}
+
+function amountForStay(price: string, guests: number, nights: number) {
+  return Math.round(amountForGroup(price, guests) * nights / 3)
+}
+
+function priceForStay(price: string, guests: number, nights: number) {
+  return formatRubles(amountForStay(price, guests, nights))
+}
+
+function amountForGroup(price: string, guests: number) {
+  const amount = Number(price.replace(/[^\d]/g, ''))
+  return Math.round(amount * guests / 2)
+}
+
+function formatGuestCount(adults: number, children: number) {
+  const people = adults + children
+  const adultLabel = adults === 1 ? 'взрослый' : 'взрослых'
+  const childrenLabel = children
+    ? `, ${children} ${children === 1 ? 'ребёнок' : children < 5 ? 'ребёнка' : 'детей'}`
+    : ''
+  return `${adults} ${adultLabel}${childrenLabel} · всего ${people}`
+}
+
+function BottomNav({
+  active,
+  onChange,
+}: {
+  active: Screen
+  onChange: (screen: Screen) => void
+}) {
+  const items: { id: Screen; label: string; icon: typeof Home }[] = [
+    { id: 'home', label: 'Главная', icon: Home },
+    { id: 'wizard', label: 'Планер', icon: ClipboardList },
+    { id: 'routes', label: 'Маршруты', icon: Map },
+    { id: 'favorites', label: 'Избранное', icon: Heart },
+    { id: 'profile', label: 'Профиль', icon: UserRound },
+  ]
+
+  return (
+    <nav className="bottom-nav" aria-label="Основная навигация">
+      {items.map((item) => {
+        const Icon = item.icon
+        return (
+          <button
+            key={item.id}
+            className={active === item.id ? 'nav-item active' : 'nav-item'}
+            onClick={() => {
+              void vkHaptic('light')
+              onChange(item.id)
+            }}
+            type="button"
+          >
+            <Icon size={19} strokeWidth={2} />
+            <span>{item.label}</span>
+          </button>
+        )
+      })}
+    </nav>
+  )
+}
+
+function HomePage({
+  onStart,
+  favorites,
+  onToggleFavorite,
+  selectedCity,
+  onCityChange,
+  onSmartSearch,
+  vkUser,
+}: {
+  onStart: () => void
+  favorites: FavoriteItem[]
+  onToggleFavorite: (category: 'place', title: string) => void
+  selectedCity: string
+  onCityChange: (city: string) => void
+  onSmartSearch: (query: string) => Promise<string>
+  vkUser: VkUser | null
+}) {
+  const [activeCategory, setActiveCategory] = useState('Все')
+  const [cityOpen, setCityOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [smartResult, setSmartResult] = useState('')
+  const [smartLoading, setSmartLoading] = useState(false)
+  const cities = ['Москва', 'Санкт-Петербург', 'Казань', 'Сочи', 'Владивосток', 'Калининград']
+  const isPlaceFavorite = (title: string) =>
+    favorites.some((favorite) => favorite.category === 'place' && favorite.title === title)
+  const recommendations = [
+    {
+      title: 'Владивосток',
+      description: 'Русский мост и остров Русский',
+      category: 'Город',
+      filter: 'Города',
+      image: city,
+    },
+    {
+      title: 'Байкал',
+      description: 'Одно из главных природных сокровищ Земли',
+      category: 'Природа',
+      filter: 'Достопримечательность',
+      image: nature,
+    },
+  ].filter((item) => activeCategory === 'Все' || item.filter === activeCategory)
+
+  return (
+    <main className="page home-page">
+      <header className="home-header">
+        <button className="location" type="button" onClick={() => setCityOpen((open) => !open)} aria-expanded={cityOpen}>
+          <span className="location-dot">
+            {vkUser?.photo200
+              ? <img src={vkUser.photo200} alt="" />
+              : <UserRound size={16} />}
+          </span>
+          <span>
+            <small>Моё местоположение <ChevronDown size={13} /></small>
+            <b>{selectedCity}</b>
+          </span>
+        </button>
+        <button className="icon-button" type="button" aria-label="Уведомления" onClick={() => setNotificationsOpen((open) => !open)}>
+          <Bell size={21} />
+        </button>
+      </header>
+
+      {cityOpen && (
+        <div className="city-picker" role="dialog" aria-label="Выбор города">
+          <strong>Выберите город</strong>
+          <div>
+            {cities.map((city) => (
+              <button
+                key={city}
+                type="button"
+                className={selectedCity === city ? 'active' : ''}
+                onClick={() => {
+                  onCityChange(city)
+                  setCityOpen(false)
+                }}
+              >
+                <MapPin size={16} />
+                <span>{city}</span>
+                {selectedCity === city && <Check size={15} />}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {notificationsOpen && (
+        <div className="notifications-popover" role="dialog" aria-label="Уведомления">
+          <strong>Уведомлений пока нет</strong>
+          <span>Здесь появятся новые маршруты и партнёрские предложения.</span>
+        </div>
+      )}
+
+      <h1 className="home-title">Выбери, с чего начнётся<br /><span>твой маршрут</span></h1>
+      <form
+        className="search-row"
+        onSubmit={async (event) => {
+          event.preventDefault()
+          if (!searchQuery.trim()) {
+            onStart()
+            return
+          }
+          setSmartLoading(true)
+          setSmartResult(await onSmartSearch(searchQuery))
+          setSmartLoading(false)
+        }}
+      >
+        <Search size={21} />
+        <input
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          placeholder="Поиск городов, мест, билетов"
+          aria-label="Интеллектуальный поиск"
+        />
+        <button className="smart-search-submit" type="submit">
+          <b>{smartLoading ? '...' : <><Sparkles size={16} /> Русин AI</>}</b>
+        </button>
+      </form>
+      {smartResult && (
+        <div className="smart-search-result" role="status">
+          <Sparkles size={17} />
+          <p>{smartResult}</p>
+        </div>
+      )}
+      <div className="chips">
+        {['Все', 'Города', 'Событие', 'Достопримечательность'].map((category) => (
+          <button
+            key={category}
+            className={activeCategory === category ? 'chip active' : 'chip'}
+            type="button"
+            onClick={() => setActiveCategory(category)}
+          >
+            {category}
+          </button>
+        ))}
+      </div>
+
+      <article className="hero-card" style={{ backgroundImage: `url(${spb})` }}>
+        <button className="hero-open" type="button" aria-label="Составить маршрут: Санкт-Петербург" onClick={onStart} />
+        <span className="glass-tag">Архитектура</span>
+        <button
+          className={isPlaceFavorite('Санкт-Петербург') ? 'heart-float active' : 'heart-float'}
+          type="button"
+          aria-label={isPlaceFavorite('Санкт-Петербург') ? 'Убрать из избранного' : 'В избранное'}
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggleFavorite('place', 'Санкт-Петербург')
+          }}
+        >
+          <Heart size={18} fill={isPlaceFavorite('Санкт-Петербург') ? 'currentColor' : 'none'} />
+        </button>
+        <div className="hero-copy">
+          <small>СЕВЕРНАЯ СТОЛИЦА РОССИИ</small>
+          <strong><span>Санкт</span><i>-</i><span>Петербург</span></strong>
+          <div className="hero-meta">
+            <span>Бюджет: 12 000 ₽</span>
+            <span><CalendarDays size={14} />3–5 дней</span>
+          </div>
+        </div>
+      </article>
+
+      <div className="section-heading">
+        <h2>Рекомендации Русин</h2>
+        <button type="button" onClick={() => setActiveCategory('Все')}>Все <ArrowRight size={15} /></button>
+      </div>
+      <div className="recommendations">
+        {recommendations.map((item) => (
+          <article className="recommendation" key={item.title} style={{ backgroundImage: `url(${item.image})` }}>
+            <button className="recommendation-open" type="button" aria-label={`Составить маршрут: ${item.title}`} onClick={onStart} />
+            <span className="glass-tag">{item.category}</span>
+            <button
+              className={isPlaceFavorite(item.title) ? 'recommend-heart active' : 'recommend-heart'}
+              type="button"
+              aria-label={isPlaceFavorite(item.title) ? `Убрать ${item.title} из избранного` : `Добавить ${item.title} в избранное`}
+              onClick={() => onToggleFavorite('place', item.title)}
+            >
+              <Heart size={18} fill={isPlaceFavorite(item.title) ? 'currentColor' : 'none'} />
+            </button>
+            <div><strong>{item.title}</strong><small>{item.description}</small></div>
+          </article>
+        ))}
+        {activeCategory === 'Событие' && (
+          <div className="recommendation-empty">Пока нет рекомендаций в этой категории</div>
+        )}
+      </div>
+    </main>
+  )
+}
+
+const interestItems = [
+  { name: 'Архитектура', note: 'Дворцы и дворы', icon: Building2 },
+  { name: 'Музеи', note: 'Искусство и история', icon: Building2 },
+  { name: 'Гастрономия', note: 'Кафе и локальная еда', icon: Utensils },
+  { name: 'Природа', note: 'Парки и сады', icon: LandPlot },
+  { name: 'Необычное', note: 'Скрытые места', icon: Compass },
+  { name: 'Театры', note: 'Сцена и музыка', icon: Theater },
+  { name: 'Шопинг', note: 'Магазины и рынки', icon: ShoppingBag },
+  { name: 'Ночная жизнь', note: 'Бары и клубы', icon: Moon },
+]
+
+function Wizard({
+  preferences,
+  onPreferencesChange,
+  onDone,
+  onBack,
+}: {
+  preferences: TripPreferences
+  onPreferencesChange: (update: (current: TripPreferences) => TripPreferences) => void
+  onDone: () => void
+  onBack: () => void
+}) {
+  const [step, setStep] = useState(1)
+  const [cityOpen, setCityOpen] = useState(false)
+  const cities = ['Москва', 'Санкт-Петербург', 'Казань', 'Сочи', 'Владивосток', 'Калининград']
+  const {
+    city,
+    startDate,
+    endDate,
+    adults,
+    children,
+    groupType,
+    interests,
+    pace,
+    transportModes,
+    walkingDistance,
+    dailyBudget,
+    wishes,
+    accessibility,
+  } = preferences
+
+  const updatePreference = <K extends keyof TripPreferences,>(
+    key: K,
+    value: TripPreferences[K],
+  ) => onPreferencesChange((current) => ({ ...current, [key]: value }))
+
+  const toggleInterest = (name: string) => {
+    onPreferencesChange((current) => ({
+      ...current,
+      interests: current.interests.includes(name)
+        ? current.interests.filter((item) => item !== name)
+        : [...current.interests, name],
+    }))
+  }
+
+  const stepTitles = [
+    '',
+    'Куда и когда отправимся?',
+    'С кем вы путешествуете?',
+    'Что вам интересно?',
+    'В каком ритме исследуем город?',
+    'Что важно учесть в маршруте?',
+    'Ваше путешествие начинается здесь',
+  ]
+
+  const next = () => (step === 6 ? onDone() : setStep(step + 1))
+  const previous = () => (step === 1 ? onBack() : setStep(step - 1))
+  const budgetProgress = ((dailyBudget - 1000) / 9000) * 100
+  const paceSummary =
+    pace === 'Не спеша'
+      ? '2–3 места в день'
+      : pace === 'Сбалансированно'
+        ? '4–5 мест в день'
+        : '6 и больше мест в день'
+
+  return (
+    <main className="page wizard-page">
+      <header className="wizard-header">
+        <button className="icon-button" type="button" onClick={previous} aria-label="Назад"><ArrowLeft size={22} /></button>
+        <Brand />
+        <span>{step} из 6</span>
+      </header>
+      <div className="progress">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <i key={index} className={index < step ? 'filled' : ''} />
+        ))}
+      </div>
+
+      <h1 className={step === 3 ? 'wizard-title interest-title' : 'wizard-title'}>
+        {step === 1 ? (
+          <>
+            <span>Куда и когда</span><br />
+            <span>отправимся?</span>
+          </>
+        ) : step === 2 ? (
+          <>
+            <span>С кем вы</span><br />
+            <span>путешествуете?</span>
+          </>
+        ) : step === 3 ? (
+          <>
+            <span>Что вам</span><br />
+            <span>интересно?</span>
+          </>
+        ) : step === 4 ? (
+          <>
+            <span>В каком ритме</span><br />
+            <span>исследуем город?</span>
+          </>
+        ) : step === 5 ? (
+          <>
+            <span>Что важно</span><br />
+            <span>учесть в маршруте?</span>
+          </>
+        ) : step === 6 ? (
+          <>
+            <span>Ваше путешествие</span><br />
+            <span>начинается здесь</span>
+          </>
+        ) : stepTitles[step]}
+      </h1>
+
+      {step === 1 && (
+        <div className="wizard-content">
+          <p className="subtitle">Начнём с города и дат — остальное подберём под вас.</p>
+          <label className="field-label">Город</label>
+          <button className="select-field" type="button" aria-expanded={cityOpen} onClick={() => setCityOpen((open) => !open)}>
+            <Search size={19} /><span>{city}</span><ChevronDown size={18} />
+          </button>
+          {cityOpen && (
+            <div className="wizard-city-picker" role="dialog" aria-label="Список городов">
+              {cities.map((cityName) => (
+                <button
+                  key={cityName}
+                  type="button"
+                  className={city === cityName ? 'active' : ''}
+                  onClick={() => {
+                    updatePreference('city', cityName)
+                    setCityOpen(false)
+                  }}
+                >
+                  <MapPin size={16} />
+                  <span>{cityName}</span>
+                  {city === cityName && <Check size={15} />}
+                </button>
+              ))}
+            </div>
+          )}
+          <label className="field-label">Даты поездки</label>
+          <div className="date-grid">
+            <label>
+              <span>Туда</span>
+              <strong>{formatTripDate(startDate)}</strong>
+              <input
+                type="date"
+                value={startDate}
+                max={endDate}
+                onChange={(event) => updatePreference('startDate', event.target.value)}
+                aria-label="Дата начала поездки"
+              />
+            </label>
+            <label>
+              <span>Обратно</span>
+              <strong>{formatTripDate(endDate)}</strong>
+              <input
+                type="date"
+                value={endDate}
+                min={startDate}
+                onChange={(event) => updatePreference('endDate', event.target.value)}
+                aria-label="Дата окончания поездки"
+              />
+            </label>
+          </div>
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="wizard-content company-step">
+          <p className="subtitle">Подберём места и впечатления, которые понравятся всей компании.</p>
+          <div className="trip-types">
+            {[
+              { name: 'Один', icon: UserRound },
+              { name: 'Вдвоём', icon: Heart },
+              { name: 'С семьёй', icon: UsersRound },
+              { name: 'С друзьями', icon: UsersRound },
+            ].map((item) => {
+              const Icon = item.icon
+              const isSelected = groupType === item.name
+              return (
+                <button key={item.name} className={isSelected ? 'trip-type selected' : 'trip-type'} type="button" onClick={() => updatePreference('groupType', item.name)}>
+                  <Icon size={21} /><span>{item.name}</span>
+                  {isSelected && <i className="trip-check"><Check size={11} /></i>}
+                </button>
+              )
+            })}
+          </div>
+          <h3>Компания</h3>
+          <div className="counter-row">
+            <span><strong>Взрослые</strong><small>От 18 лет</small></span>
+            <div>
+              <button type="button" onClick={() => onPreferencesChange((current) => ({ ...current, adults: Math.max(1, current.adults - 1) }))}><Minus size={16} /></button>
+              <b>{adults}</b>
+              <button className="blue" type="button" onClick={() => onPreferencesChange((current) => ({ ...current, adults: current.adults + 1 }))}><Plus size={16} /></button>
+            </div>
+          </div>
+          <div className="counter-row">
+            <span><strong>Дети</strong><small>До 18 лет</small></span>
+            <div>
+              <button type="button" onClick={() => onPreferencesChange((current) => ({ ...current, children: Math.max(0, current.children - 1) }))}><Minus size={16} /></button>
+              <b>{children}</b>
+              <button className="blue" type="button" onClick={() => onPreferencesChange((current) => ({ ...current, children: current.children + 1 }))}><Plus size={16} /></button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="wizard-content interests-step">
+          <p className="subtitle">Можно выбрать несколько вариантов — смешаем любимое с новыми открытиями.</p>
+          <div className="interest-grid">
+            {interestItems.map((item) => {
+              const Icon = item.icon
+              const selected = interests.includes(item.name)
+              return (
+                <button key={item.name} type="button" className={selected ? 'interest selected' : 'interest'} onClick={() => toggleInterest(item.name)}>
+                  <Icon size={20} />
+                  {selected && <Check className="check" size={15} />}
+                  <strong>{item.name}</strong><small>{item.note}</small>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {step === 4 && (
+        <div className="wizard-content movement-step">
+          <p className="subtitle">Оставим время на спонтанные открытия и удобные перерывы.</p>
+          {[
+            { name: 'Не спеша', note: '2–3 места в день, больше отдыха', icon: Moon },
+            { name: 'Сбалансированно', note: '4–5 мест в день, без гонки', icon: Compass },
+            { name: 'Увидеть максимум', note: '6 и больше мест в день', icon: Sparkles },
+          ].map((item) => {
+            const Icon = item.icon
+            return (
+              <button key={item.name} type="button" className={pace === item.name ? 'pace-option selected' : 'pace-option'} onClick={() => updatePreference('pace', item.name)}>
+                <Icon size={21} />
+                <span><strong>{item.name}</strong><small>{item.note}</small></span>
+                <i>{pace === item.name ? <Check size={14} /> : null}</i>
+              </button>
+            )
+          })}
+          <h3>Как передвигаться?</h3>
+          <div className="transport-row">
+            {[
+              { name: 'Пешком', icon: Footprints },
+              { name: 'Метро', icon: TrainFront },
+              { name: 'Такси', icon: CarFront },
+              { name: 'Велосипед', icon: Bike },
+            ].map((item) => {
+              const Icon = item.icon
+              const isSelected = transportModes.includes(item.name)
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  className={isSelected ? 'selected' : ''}
+                  onClick={() => onPreferencesChange((current) => ({
+                    ...current,
+                    transportModes: current.transportModes.includes(item.name)
+                      ? current.transportModes.filter((mode) => mode !== item.name)
+                      : [...current.transportModes, item.name],
+                  }))}
+                >
+                  <Icon size={17} />{item.name}
+                </button>
+              )
+            })}
+          </div>
+          <label className="distance-field">
+            <Footprints size={21} />
+            <span>
+              <strong>До {walkingDistance} км пешком в день</strong>
+              <small>Дальние расстояния — на метро</small>
+            </span>
+            <select value={walkingDistance} onChange={(event) => updatePreference('walkingDistance', event.target.value)} aria-label="Допустимое расстояние пешком">
+              <option value="5">До 5 км пешком в день</option>
+              <option value="8">До 8 км пешком в день</option>
+              <option value="12">До 12 км пешком в день</option>
+            </select>
+            <ChevronDown size={18} />
+          </label>
+        </div>
+      )}
+
+      {step === 5 && (
+        <div className="wizard-content budget-step">
+          <p className="subtitle">Задайте бюджет и добавьте пожелания — ИИ учтёт их при подборе мест.</p>
+          <div className="budget-card">
+            <div className="budget-amount">
+              <strong>{dailyBudget.toLocaleString('ru-RU')} ₽</strong>
+              <small>на человека / день</small>
+            </div>
+            <input
+              type="range"
+              min="1000"
+              max="10000"
+              step="500"
+              value={dailyBudget}
+              onChange={(event) => updatePreference('dailyBudget', Number(event.target.value))}
+              style={{ '--budget-progress': `${budgetProgress}%` } as CSSProperties}
+              aria-label="Бюджет на человека в день"
+            />
+            <div className="budget-limits"><span>1 000 ₽</span><span>10 000 ₽+</span></div>
+            <p>Еда, билеты и транспорт. Без жилья и дороги до города.</p>
+          </div>
+          <div className="budget-section">
+            <label className="field-label" htmlFor="trip-wishes">Личные пожелания</label>
+            <div className="wishes-field">
+              <textarea
+                id="trip-wishes"
+                maxLength={300}
+                value={wishes}
+                onChange={(event) => updatePreference('wishes', event.target.value)}
+              />
+              <span>{wishes.length} / 300</span>
+            </div>
+          </div>
+          <div className="budget-section">
+            <label className="field-label" htmlFor="trip-accessibility">Доступность и ограничения</label>
+            <div className="accessibility-field">
+              <Accessibility size={20} />
+              <select id="trip-accessibility" value={accessibility} onChange={(event) => updatePreference('accessibility', event.target.value)}>
+                <option>Без ограничений</option>
+                <option>Меньше лестниц</option>
+                <option>Безбарьерный маршрут</option>
+              </select>
+              <ChevronDown size={18} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {step === 6 && (
+        <div className="wizard-content summary">
+          <p className="subtitle">Проверьте ответы. Нажмите на карандаш, если хотите что-то изменить.</p>
+          <div className="summary-card">
+            <div className="summary-city">
+              <strong>{city}</strong>
+              <span>{formatTripRange(startDate, endDate)} · {formatDayCount(getTripDayCount(startDate, endDate))}</span>
+            </div>
+            {[
+              {
+                title: 'Компания',
+                value: `${groupType} · ${adults} взрослых${children ? `, ${children} детей` : ', без детей'}`,
+                step: 2,
+              },
+              { title: 'Интересы', value: interests.join(' · '), step: 3 },
+              {
+                title: 'Темп и передвижение',
+                value: `${paceSummary} · ${transportModes.join(' и ')}`,
+                note: `До ${walkingDistance} км пешком в день`,
+                step: 4,
+              },
+              {
+                title: 'Бюджет',
+                value: `${dailyBudget.toLocaleString('ru-RU')} ₽ на человека в день`,
+                note: 'Еда, билеты, транспорт · Без жилья и дороги',
+                step: 5,
+              },
+              {
+                title: 'Пожелания и ограничения',
+                value: wishes,
+                note: accessibility,
+                step: 5,
+              },
+            ].map(({ title, value, note, step: editStep }) => (
+              <button key={title} type="button" onClick={() => setStep(editStep)}>
+                <span>
+                  <strong>{title}</strong>
+                  <small>{value}</small>
+                  {note && <em>{note}</em>}
+                </span>
+                <Pencil size={17} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="wizard-footer">
+        <button className="primary" type="button" onClick={next}>{step === 6 ? 'Сгенерировать маршрут' : 'Продолжить'}</button>
+        <small>{step === 6 ? 'ИИ учтёт ваши ответы и соберёт план по дням' : 'Ответы можно изменить перед генерацией'}</small>
+      </div>
+    </main>
+  )
+}
+
+const hotels = [
+  { title: 'Отель «На Мойке»', text: 'Мойка, центр · 15 мин до Эрмитажа', meta: 'Стандарт · двуспальная кровать · 2 взрослых', price: '24 000 ₽', unit: 'на двоих · за 3 ночи', image: hotel },
+  { title: 'Отель «У Невского»', text: 'Литейный проспект · 8 мин до метро', meta: 'Комфорт · две кровати · 2 взрослых', price: '19 500 ₽', unit: 'на двоих · за 3 ночи', image: hotel2 },
+  { title: 'Бутик-отель «Остров»', text: 'Васильевский остров · 10 мин до метро', meta: 'Улучшенный · двуспальная кровать · 2 взрослых', price: '28 500 ₽', unit: 'на двоих · за 3 ночи', image: hotel3 },
+]
+
+const tickets = [
+  {
+    title: '016А · сидячий',
+    price: '16 000 ₽',
+    legs: [
+      { departure: '10:30', departureDate: '12 июня', departureStation: 'Ленинградский', arrival: '15:00', arrivalDate: '12 июня', arrivalStation: 'Московский', duration: '4 ч 30 мин' },
+      { departure: '18:00', departureDate: '15 июня', departureStation: 'Московский', arrival: '22:30', arrivalDate: '15 июня', arrivalStation: 'Ленинградский', duration: '4 ч 30 мин' },
+    ],
+  },
+  {
+    title: 'Сапсан · эконом',
+    price: '20 000 ₽',
+    legs: [
+      { departure: '10:00', departureDate: '12 июня', departureStation: 'Ленинградский', arrival: '14:00', arrivalDate: '12 июня', arrivalStation: 'Московский', duration: '4 ч 00 мин' },
+      { departure: '19:00', departureDate: '15 июня', departureStation: 'Московский', arrival: '23:00', arrivalDate: '15 июня', arrivalStation: 'Ленинградский', duration: '4 ч 00 мин' },
+    ],
+  },
+  {
+    title: 'Аэрофлот · эконом',
+    price: '28 000 ₽',
+    legs: [
+      { departure: '11:00', departureDate: '12 июня', departureStation: 'Шереметьево', arrival: '12:30', arrivalDate: '12 июня', arrivalStation: 'Пулково', duration: '1 ч 30 мин' },
+      { departure: '20:00', departureDate: '15 июня', departureStation: 'Пулково', arrival: '21:30', arrivalDate: '15 июня', arrivalStation: 'Шереметьево', duration: '1 ч 30 мин' },
+    ],
+  },
+]
+
+const excursions = [
+  { title: 'Дворы и модерн Петроградской', description: 'Мини-группа · пешком 2 км · гид', date: '14 июня', start: '11:00', end: '13:00', duration: '2 ч 00 мин', price: '4 000 ₽' },
+  { title: 'Русский музей: главное', description: 'Мини-группа · билет и гид включены', date: '13 июня', start: '15:30', end: '17:00', duration: '1 ч 30 мин', price: '5 000 ₽' },
+  { title: 'Вкус Петербурга', description: 'Гастропрогулка · 1,5 км · дегустации', date: '14 июня', start: '16:00', end: '18:00', duration: '2 ч 00 мин', price: '4 800 ₽' },
+]
+
+function OffersPage({
+  onDone,
+  onBack,
+  selections,
+  onSelect,
+  favorites,
+  onToggleFavorite,
+  preferences,
+  partners,
+  onPartner,
+}: {
+  onDone: () => void
+  onBack: () => void
+  selections: OfferSelections
+  onSelect: (category: keyof OfferSelections, title: string) => void
+  favorites: FavoriteItem[]
+  onToggleFavorite: (category: OfferCategory, title: string) => void
+  preferences: TripPreferences
+  partners: Partner[]
+  onPartner: (partner: Partner, offerTitle: string, event: MouseEvent<HTMLAnchorElement>) => void
+}) {
+  const isFavorite = (category: OfferCategory, title: string) =>
+    favorites.some((item) => item.category === category && item.title === title)
+  const hasCompleteSelection = Boolean(selections.hotel && selections.ticket && selections.excursion)
+  const guestCount = preferences.adults + preferences.children
+  const nights = Math.max(1, getTripDayCount(preferences.startDate, preferences.endDate) - 1)
+  const partnerFor = (category: Partner['category']) =>
+    partners.find((partner) => partner.category === category)
+
+  return (
+    <main className="page offers-page">
+      <header className="offers-header">
+        <button className="icon-button" type="button" onClick={onBack}><ArrowLeft size={22} /></button>
+        <Brand />
+        <div />
+      </header>
+      <p className="offers-context">
+        {preferences.city} · {formatTripRange(preferences.startDate, preferences.endDate)} · {formatGuestCount(preferences.adults, preferences.children)}
+      </p>
+      <section className="offer-section hotels-section">
+        <h2>Где остановиться</h2>
+        <div className="hotel-list">
+          {hotels.map((offer) => {
+            const isSelected = selections.hotel === offer.title
+            return (
+              <article className={isSelected ? 'hotel-card selected' : 'hotel-card'} key={offer.title}>
+                <img src={offer.image} alt="" />
+                <div className="hotel-copy">
+                  <strong>{offer.title}</strong>
+                  <small>{offer.text}</small>
+                  <small>{offer.meta.replace(/\d+ взрослых/, formatGuestCount(preferences.adults, preferences.children))}</small>
+                </div>
+                <div className="hotel-footer">
+                  <span><b>{priceForStay(offer.price, guestCount, nights)}</b><small>на {guestCount} · за {formatNightCount(nights)}</small></span>
+                  <div className="offer-actions">
+                    <button className={isFavorite('hotel', offer.title) ? 'offer-favorite active' : 'offer-favorite'} type="button" aria-label={isFavorite('hotel', offer.title) ? 'Убрать из избранного' : 'В избранное'} onClick={() => onToggleFavorite('hotel', offer.title)}>
+                      <Heart size={16} fill={isFavorite('hotel', offer.title) ? 'currentColor' : 'none'} />
+                    </button>
+                    <button type="button" onClick={() => onSelect('hotel', offer.title)}>
+                      {isSelected ? 'Выбрано' : 'Выбрать'}
+                    </button>
+                    {partnerFor('hotel') && (
+                      <a
+                        className="partner-link"
+                        href={partnerFor('hotel')!.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Перейти к партнёру для ${offer.title}`}
+                        onClick={(event) => onPartner(partnerFor('hotel')!, offer.title, event)}
+                      >
+                        <ArrowRight size={15} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className="offer-section tickets-section">
+        <h2>Как добраться</h2>
+        <div className="ticket-list">
+          {tickets.map((ticket) => {
+            const isSelected = selections.ticket === ticket.title
+            return (
+              <article className={isSelected ? 'ticket-card selected' : 'ticket-card'} key={ticket.title}>
+                <strong className="ticket-title">{ticket.title}</strong>
+                <div className="ticket-legs">
+                  {ticket.legs.map((leg, index) => {
+                    const date = index === 0 ? preferences.startDate : preferences.endDate
+                    const dateLabel = formatTripDateAtOffset(date, 0)
+                    return (
+                      <div className="ticket-leg" key={`${date}-${leg.departure}`}>
+                        <div className="ticket-stop">
+                          <b>{leg.departure}</b>
+                          <small>{dateLabel}</small>
+                          <em>{leg.departureStation}</em>
+                        </div>
+                        <div className="route-track"><span>{leg.duration}</span></div>
+                        <div className="ticket-stop arrival">
+                          <b>{leg.arrival}</b>
+                          <small>{dateLabel}</small>
+                          <em>{leg.arrivalStation}</em>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="ticket-footer">
+                  <span><b>{priceForGroup(ticket.price, guestCount)}</b><small>на {guestCount}</small></span>
+                  <div className="offer-actions">
+                    <button className={isFavorite('ticket', ticket.title) ? 'offer-favorite active' : 'offer-favorite'} type="button" aria-label={isFavorite('ticket', ticket.title) ? 'Убрать из избранного' : 'В избранное'} onClick={() => onToggleFavorite('ticket', ticket.title)}>
+                      <Heart size={16} fill={isFavorite('ticket', ticket.title) ? 'currentColor' : 'none'} />
+                    </button>
+                    <button type="button" onClick={() => onSelect('ticket', ticket.title)}>
+                      {isSelected ? 'Выбрано' : 'Выбрать'}
+                    </button>
+                    {partnerFor('ticket') && (
+                      <a
+                        className="partner-link"
+                        href={partnerFor('ticket')!.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Перейти к партнёру для ${ticket.title}`}
+                        onClick={(event) => onPartner(partnerFor('ticket')!, ticket.title, event)}
+                      >
+                        <ArrowRight size={15} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </section>
+
+      <section className="offer-section excursions-section">
+        <h2>Что откроем</h2>
+        <div className="excursion-list">
+          {excursions.map((excursion, index) => {
+            const isSelected = selections.excursion === excursion.title
+            const excursionDay = Math.min([2, 1, 2][index], nights)
+            const excursionDate = formatTripDateAtOffset(preferences.startDate, excursionDay)
+            return (
+              <article className={isSelected ? 'excursion-card selected' : 'excursion-card'} key={excursion.title}>
+                <strong>{excursion.title}</strong>
+                <small className="excursion-description">{excursion.description}</small>
+                <div className="excursion-schedule">
+                  <span><b>{excursion.start}</b><small>{excursionDate}</small></span>
+                  <div className="route-track"><span>{excursion.duration}</span></div>
+                  <span className="arrival"><b>{excursion.end}</b><small>{excursionDate}</small></span>
+                </div>
+                <div className="excursion-footer">
+                  <span><b>{priceForGroup(excursion.price, guestCount)}</b><small>на {guestCount}</small></span>
+                  <div className="offer-actions">
+                    <button className={isFavorite('excursion', excursion.title) ? 'offer-favorite active' : 'offer-favorite'} type="button" aria-label={isFavorite('excursion', excursion.title) ? 'Убрать из избранного' : 'В избранное'} onClick={() => onToggleFavorite('excursion', excursion.title)}>
+                      <Heart size={16} fill={isFavorite('excursion', excursion.title) ? 'currentColor' : 'none'} />
+                    </button>
+                    <button type="button" onClick={() => onSelect('excursion', excursion.title)}>
+                      {isSelected ? 'Выбрано' : 'Выбрать'}
+                    </button>
+                    {partnerFor('excursion') && (
+                      <a
+                        className="partner-link"
+                        href={partnerFor('excursion')!.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Перейти к партнёру для ${excursion.title}`}
+                        onClick={(event) => onPartner(partnerFor('excursion')!, excursion.title, event)}
+                      >
+                        <ArrowRight size={15} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </section>
+      <small className="offers-help">
+        {hasCompleteSelection
+          ? 'Выборы сохранены. Можно собрать маршрут.'
+          : 'Выберите по одному варианту жилья, билетов и экскурсии.'}
+      </small>
+      <button className="primary offers-primary" type="button" onClick={onDone} disabled={!hasCompleteSelection}>
+        Сформировать маршрут <ArrowRight size={18} />
+      </button>
+    </main>
+  )
+}
+
+function ItineraryPage({ onBack, trip }: { onBack: () => void; trip: SavedTrip }) {
+  const { preferences, selections } = trip
+  const selectedHotel = hotels.find((offer) => offer.title === selections.hotel)
+  const selectedTicket = tickets.find((offer) => offer.title === selections.ticket)
+  const selectedExcursion = excursions.find((offer) => offer.title === selections.excursion)
+  const aiRoute = trip.generatedRoute
+  const offlineKey = `rusin-offline-itinerary:${trip.id}`
+  const [offlineSaved, setOfflineSaved] = useState(() => localStorage.getItem(offlineKey) !== null)
+  const [selectedDay, setSelectedDay] = useState(1)
+  const tripDays = getTripDayCount(preferences.startDate, preferences.endDate)
+  const guestCount = preferences.adults + preferences.children
+  const dailyLimit = preferences.dailyBudget * guestCount
+
+  const excursionPrice = selectedExcursion ? amountForGroup(selectedExcursion.price, guestCount) : 0
+  const hotelPrice = selectedHotel ? amountForStay(selectedHotel.price, guestCount, Math.max(1, tripDays - 1)) : 0
+  const ticketPrice = selectedTicket ? amountForGroup(selectedTicket.price, guestCount) : 0
+  const costScale = guestCount / 2 * tripDays / 4
+  const foodBudget = Math.round(18000 * costScale)
+  const museumsBudget = Math.round(6000 * costScale)
+  const transportBudget = Math.round(1000 * costScale)
+  const cityBudget = foodBudget + museumsBudget + transportBudget + excursionPrice
+  const travelBudget = hotelPrice + ticketPrice
+  const tripBudget = cityBudget + travelBudget
+  const budgetRemainder = dailyLimit * tripDays - cityBudget
+  const formatLeg = (leg: (typeof tickets)[number]['legs'][number], date: string) =>
+    `${formatTripDate(date)} · ${leg.departureStation} ${leg.departure} → ${leg.arrivalStation} ${leg.arrival}`
+  const itineraryDate = new Date(`${preferences.startDate}T00:00:00`)
+  itineraryDate.setDate(itineraryDate.getDate() + Math.min(1, tripDays - 1))
+  const itineraryDateLabel = new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    weekday: 'long',
+  }).format(itineraryDate)
+  const dayStops = [
+    {
+      time: '10:15',
+      title: 'Дворцовая площадь',
+      duration: '10:15–10:45 · 30 мин',
+      description: 'Арка Главного штаба, фасады и фотографии без спешки. Бесплатная прогулка.',
+      image: null,
+      transfer: '10:45–11:00 · к входу в музей, 0,3 км; 10 мин на контроль. При очереди сократите площадь.',
+    },
+    {
+      time: '11:00',
+      title: 'Эрмитаж',
+      duration: '11:00–14:00 · 3 часа',
+      description: 'Парадные залы и европейская живопись. Самостоятельно, с перерывом; ≈ 2 км внутри. Вход заложен в музейный бюджет. Сеанс 11:00 нужно подтвердить, это не купленный билет.',
+      image: null,
+      transfer: '14:00–14:30 · 1,1 км пешком до кафе, 20 мин пути + 10 мин запаса.',
+    },
+    {
+      time: '14:30',
+      title: '«Укроп» · Малая Конюшенная',
+      duration: '14:30–15:30 · 1 час',
+      description: 'Вегетарианский обед: суп, горячее и чай. Время для отдыха; актуальное меню и столик уточните перед визитом.',
+      image: null,
+      transfer: '15:30–16:00 · ≈ 1,2 км пешком к Александровскому саду, включая запас 10 мин.',
+    },
+    {
+      time: '16:00',
+      title: 'Александровский сад',
+      duration: '16:00–17:00 · 1 час',
+      description: 'Вид на Адмиралтейство, скамейки и спокойная прогулка. В дождь — длиннее отдых в кафе вместо сада.',
+      image: null,
+      transfer: '17:00–17:50 · 8 мин пешком к «Адмиралтейской», линия 5 до «Садовой» — 4 мин; 10 мин на вход/выход, 12 мин пешком к кафе + 16 мин запаса. Без пересадки.',
+    },
+    {
+      time: '18:00',
+      title: '«Рада & К» · ужин',
+      duration: '18:00–19:00 · 1 час',
+      description: 'Вегетарианское кафе на Гороховой. После ужина — свободный вечер; без дополнительных обязательных точек.',
+      image: null,
+      transfer: '19:00–19:40 · в отель: пешком к «Садовой», линия 5 до «Адмиралтейской», затем пешком; ≈ 1 км ходьбы, 10 мин запаса.',
+    },
+  ]
+  const saveOffline = () => {
+    localStorage.setItem(offlineKey, JSON.stringify({
+      city: preferences.city,
+      dates: formatTripRange(preferences.startDate, preferences.endDate),
+      hotel: selectedHotel ?? null,
+      ticket: selectedTicket ?? null,
+      excursion: selectedExcursion ?? null,
+      generatedRoute: aiRoute ?? null,
+      dayStops,
+      budget: { city: cityBudget, travel: travelBudget, total: tripBudget },
+    }))
+    setOfflineSaved(true)
+  }
+  const shareItinerary = () => {
+    void shareVkText(
+      `Русин: ${preferences.city}, ${formatTripRange(preferences.startDate, preferences.endDate)}. ` +
+      (selectedHotel ? `Жильё: ${selectedHotel.title}. ` : '') +
+      'Маршрут собран ИИ и сохранён в приложении.',
+    )
+  }
+
+  return (
+    <main className="page itinerary-page">
+      <header className="offers-header">
+        <button className="icon-button" type="button" onClick={onBack}><ArrowLeft size={22} /></button>
+        <Brand /><div />
+      </header>
+      <div className="itinerary-hero" style={{ backgroundImage: `url(${spb})` }}>
+        <span className="itinerary-category">{preferences.interests[0] || 'Путешествие'}</span>
+        <div className="itinerary-city">
+          <small>{preferences.city === 'Санкт-Петербург' ? 'СЕВЕРНАЯ СТОЛИЦА РОССИИ' : 'ГОРОД В ВАШЕМ МАРШРУТЕ'}</small>
+          <strong>{preferences.city}</strong>
+          <div className="itinerary-tags">
+            <span>{preferences.adults} взрослых{preferences.children ? ` · ${preferences.children} детей` : ''}</span>
+            <span><CalendarDays size={10} />{formatTripRange(preferences.startDate, preferences.endDate)}</span>
+          </div>
+        </div>
+      </div>
+      <div className="itinerary-summary">
+        <div className="itinerary-bookings">
+          {selectedHotel && (
+            <div className="booking-detail">
+              <Building2 size={18} />
+              <div>
+                <strong>{selectedHotel.title}</strong>
+                <small>{selectedHotel.meta.replace(/\d+ взрослых/, formatGuestCount(preferences.adults, preferences.children))}<br />{formatTripRange(preferences.startDate, preferences.endDate)} · {formatNightCount(Math.max(1, tripDays - 1))} · {priceForStay(selectedHotel.price, guestCount, Math.max(1, tripDays - 1))}<br />Заезд с 16:00 · выезд до 12:00</small>
+              </div>
+            </div>
+          )}
+          {selectedTicket && (
+            <>
+              {selectedHotel && <div className="booking-divider" />}
+              <div className="booking-detail">
+                <TrainFront size={18} />
+                <div>
+                  <strong>{selectedTicket.title}</strong>
+                  <small>{formatLeg(selectedTicket.legs[0], preferences.startDate)}<br />{formatLeg(selectedTicket.legs[1], preferences.endDate)}</small>
+                </div>
+              </div>
+            </>
+          )}
+          {selectedExcursion && (
+            <>
+              {(selectedHotel || selectedTicket) && <div className="booking-divider" />}
+              <div className="booking-detail">
+                <MapPin size={18} />
+                <div>
+                  <strong>{selectedExcursion.title}</strong>
+                  <small>{selectedExcursion.description}<br />{priceForGroup(selectedExcursion.price, guestCount)} · на {guestCount}</small>
+                </div>
+              </div>
+            </>
+          )}
+          {!selectedHotel && !selectedTicket && !selectedExcursion && (
+            <div className="ai-only-bookings">
+              <Sparkles size={18} />
+              <span><strong>Маршрут собран ИИ</strong><small>Жильё, билеты и экскурсии подберём отдельным предложением.</small></span>
+            </div>
+          )}
+        </div>
+      </div>
+      {trip.generatedRoute && (
+        <section className="itinerary-ai-summary">
+          <small>{trip.generatedRoute.mode === 'ai' ? 'СОБРАЛ YANDEX AI' : 'ДЕМОРЕЖИМ МАРШРУТА'}</small>
+          <p>{trip.generatedRoute.summary}</p>
+        </section>
+      )}
+      <section className="days-overview">
+        <h2>План на {formatDayCount(tripDays)}</h2>
+        <div className="day-tabs" style={{ gridTemplateColumns: `repeat(${Math.min(tripDays, 4)}, minmax(0, 1fr))` }}>
+          {Array.from({ length: tripDays }, (_, index) => {
+            const date = new Date(`${preferences.startDate}T00:00:00`)
+            date.setDate(date.getDate() + index)
+            const dateLabel = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(date)
+            const highlight = index === 0
+              ? 'Приезд'
+              : index === tripDays - 1
+                ? 'Отъезд'
+                : index === 1
+                  ? (aiRoute?.days[index]?.theme || aiRoute?.days[index]?.title || 'Открытия')
+                  : (aiRoute?.days[index]?.theme || 'Свободно')
+            return (
+              <button
+                key={dateLabel}
+                type="button"
+                className={selectedDay === index + 1 ? 'day-tab active' : 'day-tab'}
+                onClick={() => {
+                  setSelectedDay(index + 1)
+                  window.setTimeout(() => {
+                    const target = aiRoute?.days?.length
+                      ? document.getElementById(`ai-day-${index + 1}`)
+                      : document.querySelector('.itinerary-day')
+                    if (target) {
+                      const pageElement = target.closest('.page') as HTMLElement | null
+                      if (pageElement) {
+                        const targetRect = target.getBoundingClientRect()
+                        const pageRect = pageElement.getBoundingClientRect()
+                        pageElement.scrollTop =
+                          pageElement.scrollTop + targetRect.top - pageRect.top - 16
+                      }
+                    }
+                  }, 50)
+                }}
+              >
+                <span>{dateLabel}</span><small>{highlight}</small>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+      <section className="itinerary-day">
+        <div className="itinerary-day-header">
+          <span>{aiRoute ? `МАРШРУТ ИИ · ${formatDayCount(tripDays)}` : `ДЕНЬ ${Math.min(2, tripDays)} · ${itineraryDateLabel.toLocaleUpperCase('ru-RU')}`}</span>
+          <p>{aiRoute
+            ? aiRoute.routeSubtitle || `${aiRoute.days.reduce((total, day) => total + day.stops.length, 0)} точек · ${preferences.transportModes.join(', ') || 'транспорт не выбран'}`
+            : <>5 мест · ≈ 7,2 км · {preferences.transportModes.join(', ') || 'транспорт не выбран'}<br />Лимит: {formatRubles(dailyLimit)} в день</>}
+          </p>
+        </div>
+        <div className="itinerary-timeline">
+          {aiRoute?.days?.length
+            ? aiRoute.days.map((day) => (
+              <section className="ai-route-day-section" id={`ai-day-${day.index}`} key={day.index}>
+                <header className="ai-route-day-header">
+                  <span>ДЕНЬ {day.index}{day.weekdayLabel ? ` · ${day.weekdayLabel.toLocaleUpperCase('ru-RU')}` : ''}</span>
+                  <h2>{day.title}</h2>
+                  <div className="ai-route-day-meta">
+                    <span>{day.dateLabel || formatTripDateAtOffset(preferences.startDate, day.index - 1)}</span>
+                    {day.paceLabel && <span>{day.paceLabel}</span>}
+                  </div>
+                  {(day.distanceLabel || day.transportLabel) && (
+                    <p>{[day.distanceLabel, day.transportLabel].filter(Boolean).join(' · ')}</p>
+                  )}
+                </header>
+                <div className="itinerary-timeline ai-route-timeline">
+                  {day.stops.map((stopOrText, stopIndex) => {
+                    const stop = typeof stopOrText === 'string'
+                      ? {
+                        time: stopIndex === 0 ? '10:00' : `${10 + stopIndex * 2}:00`,
+                        title: stopOrText,
+                        duration: 'Уточнить длительность',
+                        description: stopOrText,
+                        transfer: 'Переезд уточнить по навигатору',
+                      }
+                      : stopOrText
+                    return (
+                      <div className="itinerary-stop ai-day" key={`${day.index}-${stopIndex}`}>
+                        <div className="stop-time">
+                          <time>{stop.time}</time>
+                          <span />
+                        </div>
+                        <div className="stop-details">
+                          <article className="stop-card ai-route-day">
+                            <strong>{stop.title}</strong>
+                            <small>{stop.duration}</small>
+                            <p>{stop.description}</p>
+                          </article>
+                          {stop.transfer && (
+                            <div className="transfer-note"><MapPin size={14} /><span>{stop.transfer}</span></div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            ))
+            : dayStops.map((stop) => (
+              <div className="itinerary-stop" key={stop.time}>
+                <div className="stop-time">
+                  <time>{stop.time}</time>
+                  <span />
+                </div>
+                <div className="stop-details">
+                  <article className="stop-card">
+                    {stop.image && <img src={stop.image} alt="" />}
+                    <strong>{stop.title}</strong>
+                    <small>{stop.duration}</small>
+                    <p>{stop.description}</p>
+                    {stop.title === 'Эрмитаж' && <button type="button"><MapPin size={14} /> Маршрут до Эрмитажа</button>}
+                  </article>
+                  <div className="transfer-note"><MapPin size={14} /><span>{stop.transfer}</span></div>
+                </div>
+              </div>
+            ))}
+        </div>
+      </section>
+      <section className="itinerary-budget">
+        <h2>Бюджет</h2>
+        <div className="budget-line"><span>В городе · еда, музеи, экскурсия и транспорт</span><b>{formatRubles(cityBudget)}</b></div>
+        <p>Оценка для {guestCount} путешественников: еда {formatRubles(foodBudget)}, музеи {formatRubles(museumsBudget)}{selectedExcursion ? `, экскурсия «${selectedExcursion.title}» ${formatRubles(excursionPrice)}` : ''}, транспорт {formatRubles(transportBudget)}.</p>
+        <div className="budget-line"><span>Отель + дорога · отдельно</span><b>{formatRubles(travelBudget)}</b></div>
+        <div className="budget-divider" />
+        <div className="budget-line total"><span>Вся поездка · оценка</span><b>{formatRubles(tripBudget)}</b></div>
+        <p>{budgetRemainder >= 0
+          ? `В лимите на весь маршрут остаётся ${formatRubles(budgetRemainder)}.`
+          : `Оценка превышает лимит на ${formatRubles(Math.abs(budgetRemainder))}.`}</p>
+      </section>
+      <section className="itinerary-info-card weather-card">
+        <CloudSun size={20} />
+        <h2>Погода в поездке</h2>
+        <strong>Прогноз пока недоступен</strong>
+        <p>Погода и сезонные советы для выбранных дат появятся после подключения погодного сервиса.</p>
+        <div className="info-divider" />
+        <small>Погодный API не подключён</small>
+      </section>
+      <section className="itinerary-info-card safety-card">
+        <div className="safety-heading"><ShieldAlert size={20} /><span>Демонстрационный пример · не актуальное оповещение</span></div>
+        <h2>Возможная угроза БПЛА</h2>
+        <p>В реальном приложении здесь будут актуальные официальные уведомления. Если получите оповещение, приостановите прогулку и следуйте указаниям служб; в помещении держитесь подальше от окон.</p>
+        <div className="info-divider" />
+        <small>Источник оповещений пока не подключён</small>
+      </section>
+      <section className="take-itinerary">
+        <h2>Возьмите маршрут<br />с собой</h2>
+        <p>Два способа держать план под рукой. Выберите действие — ничего ещё не скачано.</p>
+        <button className="download-action" type="button" onClick={() => window.print()}><Download size={20} />Скачать PDF</button>
+        <small>Экспорт в отдельный файл: расписание и заметки. Не сохраняет маршрут в профиле.</small>
+        <button className="offline-action" type="button" onClick={shareItinerary}>
+          <Map size={20} />Поделиться маршрутом
+        </button>
+        <small>Откроет список контактов или сохранит текст для публикации через VK.</small>
+        <button className="offline-action" type="button" onClick={saveOffline}>
+          <Download size={20} />{offlineSaved ? 'Сохранено офлайн' : 'Сохранить офлайн'}
+        </button>
+        <small>{offlineSaved
+          ? 'Маршрут сохранён на этом устройстве. Погода и оповещения требуют сети.'
+          : 'Сохранение внутри приложения: план и адреса без интернета. Погода и оповещения требуют сети и не обновляются офлайн.'}
+        </small>
+        <div className="saved-route-note">
+          <Map size={20} />
+          <div><strong>Профиль → Мои маршруты</strong><small>{offlineSaved ? 'Маршрут сохранён офлайн на этом устройстве.' : 'Здесь будет доступен маршрут после сохранения офлайн.'}</small></div>
+        </div>
+      </section>
+    </main>
+  )
+}
+
+function RoutesPage({
+  onOpen,
+  onBack,
+  onProfile,
+  onNew,
+  trips,
+}: {
+  onOpen: (id: string) => void
+  onBack: () => void
+  onProfile: () => void
+  onNew: () => void
+  trips: SavedTrip[]
+}) {
+  return (
+    <main className="page routes-page">
+      <header className="routes-header">
+        <button className="icon-button" type="button" onClick={onBack} aria-label="Назад"><ArrowLeft size={22} /></button>
+        <span>Мои маршруты</span>
+        <button className="routes-profile" type="button" onClick={onProfile} aria-label="Профиль">
+          <span><UserRound size={20} /></span>
+        </button>
+      </header>
+      <h1>Ваши маршруты</h1>
+      <p>Возвращайтесь к планам и продолжайте с того места, где остановились</p>
+      {trips.length === 0 ? (
+        <div className="empty-routes">
+          <strong>Пока нет сохранённых маршрутов</strong>
+          <span>Заполните анкету, выберите предложения и соберите план поездки.</span>
+          <button type="button" onClick={onNew}>Создать маршрут</button>
+        </div>
+      ) : trips.map((trip) => (
+        <button
+          className="route-card"
+          key={trip.id}
+          type="button"
+          onClick={() => onOpen(trip.id)}
+          style={{ backgroundImage: `url(${spb})` }}
+        >
+          <span className="route-category">{trip.preferences.interests[0] || 'Путешествие'}</span>
+          <div className="route-card-content">
+            <small>ВАШ МАРШРУТ</small>
+            <strong>{trip.preferences.city}</strong>
+            <div className="route-tags">
+              <span>{trip.preferences.adults} взрослых{trip.preferences.children ? ` · ${trip.preferences.children} детей` : ''}</span>
+              <span><CalendarDays size={10} />{formatTripRange(trip.preferences.startDate, trip.preferences.endDate)}</span>
+            </div>
+          </div>
+        </button>
+      ))}
+    </main>
+  )
+}
+
+function FavoritesPage({
+  onSearch,
+  onProfile,
+  onExplore,
+  favorites,
+  onRemove,
+}: {
+  onSearch: () => void
+  onProfile: () => void
+  onExplore: () => void
+  favorites: FavoriteItem[]
+  onRemove: (favorite: FavoriteItem) => void
+}) {
+  const [tab, setTab] = useState('Все')
+  const categoryForTab: Record<string, FavoriteItem['category'] | null> = {
+    Все: null,
+    Жильё: 'hotel',
+    Билеты: 'ticket',
+    Экскурсии: 'excursion',
+  }
+  const visibleFavorites = favorites.filter((favorite) => {
+    const category = categoryForTab[tab]
+    return category === null || favorite.category === category
+  })
+
+  return (
+    <main className="page favorites-page">
+      <header className="routes-header">
+        <button className="icon-button" type="button" onClick={onSearch} aria-label="Поиск"><Search size={20} /></button>
+        <span>ИЗБРАННОЕ</span>
+        <button className="routes-profile" type="button" onClick={onProfile} aria-label="Профиль">
+          <span><UserRound size={20} /></span>
+        </button>
+      </header>
+      <h1>Избранное</h1>
+      <p>Сохранённые варианты</p>
+      <div className="favorite-tabs">
+        {['Все', 'Жильё', 'Билеты', 'Экскурсии'].map((name) => <button key={name} type="button" className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}
+      </div>
+      {visibleFavorites.length === 0 ? (
+        <div className="empty-favorite">
+          <span>{favorites.length === 0 ? 'Пока ничего нет (' : 'В этой категории пока пусто'}</span>
+          <button type="button" onClick={onExplore}>Найти что-то интересное</button>
+        </div>
+      ) : (
+        <div className="favorite-list">
+          {visibleFavorites.map((favorite) => {
+            const details = favorite.category === 'hotel'
+              ? hotels.find((offer) => offer.title === favorite.title)
+              : favorite.category === 'ticket'
+                ? tickets.find((offer) => offer.title === favorite.title)
+                : favorite.category === 'excursion'
+                  ? excursions.find((offer) => offer.title === favorite.title)
+                  : undefined
+            const categoryLabel = {
+              hotel: 'Жильё',
+              ticket: 'Билеты',
+              excursion: 'Экскурсии',
+              place: 'Место',
+            }[favorite.category]
+            const description = favorite.category === 'hotel'
+              ? details && 'text' in details ? details.text : 'Вариант размещения'
+              : favorite.category === 'excursion'
+                ? details && 'description' in details ? details.description : 'Впечатление в поездке'
+                : favorite.category === 'ticket'
+                  ? 'Вариант дороги до города'
+                  : 'Место для будущего путешествия'
+            const price = details && 'price' in details ? details.price : null
+
+            return (
+              <article className="favorite-entry" key={`${favorite.category}:${favorite.title}`}>
+                <div>
+                  <small>{categoryLabel}</small>
+                  <strong>{favorite.title}</strong>
+                  <p>{description}</p>
+                </div>
+                <footer>
+                  {price && <b>{price}</b>}
+                  <button type="button" onClick={() => onRemove(favorite)}>Убрать</button>
+                </footer>
+              </article>
+            )
+          })}
+        </div>
+      )}
+    </main>
+  )
+}
+
+function ProfilePage({
+  onSearch,
+  onRoutes,
+  onFavorites,
+  routeCount,
+  favoriteCount,
+  backendAvailable,
+  userEmail,
+  onAuth,
+  onLogout,
+  authMessage,
+  vkUser,
+}: {
+  onSearch: () => void
+  onRoutes: () => void
+  onFavorites: () => void
+  routeCount: number
+  favoriteCount: number
+  backendAvailable: boolean
+  userEmail: string | null
+  onAuth: (mode: 'login' | 'register', email: string, password: string) => void
+  onLogout: () => void
+  authMessage: string | null
+  vkUser: VkUser | null
+}) {
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+
+  return (
+    <main className="page profile-page">
+      <header className="routes-header profile-header">
+        <button className="icon-button" type="button" onClick={onSearch} aria-label="Поиск"><Search size={20} /></button>
+        <span>Профиль</span>
+        <div className="profile-header-icon" aria-hidden="true"><UserRound size={22} fill="#0351fc" /></div>
+      </header>
+      <h1>Твои путешествия</h1>
+      {userEmail && (
+        <>
+          <p className="profile-note">Данные профиля сохранены на устройстве и синхронизируются с аккаунтом.</p>
+          {vkUser && (
+            <section className="profile-vk">
+              {vkUser.photo200 && <img src={vkUser.photo200} alt="" />}
+              <span><strong>{vkUser.firstName} {vkUser.lastName}</strong><small>VK Mini App · ID {vkUser.id}</small></span>
+            </section>
+          )}
+          <button className="profile-link" type="button" onClick={onRoutes}>
+            <Map size={20} />
+            <span><strong>Мои маршруты</strong><small>{routeCount} сохранено</small></span>
+            <ArrowRight size={18} />
+          </button>
+          <button className="profile-link" type="button" onClick={onFavorites}>
+            <Heart size={20} />
+            <span><strong>Избранное</strong><small>{favoriteCount} вариантов сохранено</small></span>
+            <ArrowRight size={18} />
+          </button>
+        </>
+      )}
+      <section className="profile-auth">
+        <h2>{userEmail ? 'Аккаунт' : 'Вход и синхронизация'}</h2>
+        {userEmail ? (
+          <>
+            <strong className="profile-email">{userEmail}</strong>
+            <button className="profile-auth-submit" type="button" onClick={onLogout}>Выйти</button>
+          </>
+        ) : (
+          <>
+            <div className="profile-auth-tabs">
+              <button className={mode === 'login' ? 'active' : ''} type="button" onClick={() => setMode('login')}>Войти</button>
+              <button className={mode === 'register' ? 'active' : ''} type="button" onClick={() => setMode('register')}>Создать аккаунт</button>
+            </div>
+            <label>
+              Email
+              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />
+            </label>
+            <label>
+              Пароль
+              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+            </label>
+            <button
+              className="profile-auth-submit"
+              type="button"
+              disabled={!backendAvailable || !email.trim() || password.length < 8}
+              onClick={() => onAuth(mode, email, password)}
+            >
+              {mode === 'login' ? 'Войти' : 'Зарегистрироваться'}
+            </button>
+          </>
+        )}
+        {authMessage && <p className="profile-auth-message">{authMessage}</p>}
+        {!backendAvailable && <p className="profile-auth-message">Backend сейчас недоступен. Данные остаются на устройстве.</p>}
+      </section>
+    </main>
+  )
+}
+
+function App() {
+  const [screen, setScreen] = useState<Screen>('home')
+  const [appState, setAppState] = useState<AppState>(loadAppState)
+  const [itineraryOrigin, setItineraryOrigin] = useState<Screen>('offers')
+  const [backendAvailable, setBackendAvailable] = useState(false)
+  const [userEmail, setUserEmail] = useState<string | null>(null)
+  const [authMessage, setAuthMessage] = useState<string | null>(null)
+  const [partners, setPartners] = useState<Partner[]>([])
+  const [vkUser, setVkUser] = useState<VkUser | null>(null)
+  const activeTrip = appState.trips.find((trip) => trip.id === appState.activeTripId)
+  const showBottomNav = ['home', 'routes', 'itinerary', 'favorites', 'profile'].includes(screen)
+  const activeNavScreen = screen === 'itinerary' ? 'wizard' : screen
+
+  useEffect(() => {
+    saveAppState(appState)
+  }, [appState])
+
+  useEffect(() => {
+    if (!backendAvailable || !userEmail) return
+    const timeoutId = window.setTimeout(() => {
+      void savePreferences(appState.preferences)
+    }, 500)
+    return () => window.clearTimeout(timeoutId)
+  }, [appState.preferences, backendAvailable, userEmail])
+
+  useEffect(() => {
+    let cancelled = false
+    void getVkUserInfo().then((user) => {
+      if (!cancelled) setVkUser(user)
+    })
+
+    const initializeBackend = async () => {
+      const available = await checkApi()
+      if (cancelled) return
+      setBackendAvailable(available)
+      const partnerResult = await getPartners()
+      if (!cancelled && partnerResult.data?.partners) {
+        setPartners(partnerResult.data.partners)
+      }
+      if (!available) return
+
+      const currentUser = await getCurrentUser()
+      if (cancelled) return
+      if (currentUser.data?.user) {
+        setUserEmail(currentUser.data.user.email)
+        const serverState = await loadServerState()
+        if (cancelled) return
+        setAppState((current) => mergeServerState(
+          current,
+          serverState.preferences.data?.preferences ?? null,
+          serverState.favorites.data?.favorites ?? null,
+          serverState.trips.data?.trips ?? null,
+        ))
+      }
+    }
+
+    initializeBackend()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const startPlanning = () => {
+    setAppState((current) => ({ ...current, selections: initialOfferSelections }))
+    setScreen('wizard')
+  }
+
+  const toggleFavorite = (category: FavoriteItem['category'], title: string) => {
+    setAppState((current) => {
+      const exists = current.favorites.some((favorite) =>
+        favorite.category === category && favorite.title === title,
+      )
+      if (backendAvailable) {
+        void saveFavorite({ category, title }, exists)
+      }
+      return {
+        ...current,
+        favorites: exists
+          ? current.favorites.filter((favorite) =>
+            favorite.category !== category || favorite.title !== title,
+          )
+          : [...current.favorites, { category, title }],
+      }
+    })
+  }
+
+  const generateTrip = () => {
+    const { selections, preferences } = appState
+    if (!selections.hotel || !selections.ticket || !selections.excursion) return
+
+    const trip: SavedTrip = {
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      preferences: {
+        ...preferences,
+        interests: [...preferences.interests],
+        transportModes: [...preferences.transportModes],
+      },
+      selections: { ...selections },
+    }
+
+    if (backendAvailable) {
+      void generateItinerary(preferences, selections).then((result) => {
+        if (!result.data?.generated) return
+        const generatedTrip: SavedTrip = {
+          ...trip,
+          generatedRoute: result.data.generated,
+        }
+        setAppState((current) => ({
+          ...current,
+          trips: current.trips.map((item) => item.id === trip.id ? generatedTrip : item),
+          activeTripId: trip.id,
+        }))
+        void createTrip(generatedTrip)
+      })
+    }
+
+    setAppState((current) => ({
+      ...current,
+      trips: [trip, ...current.trips],
+      activeTripId: trip.id,
+    }))
+    setItineraryOrigin('offers')
+    setScreen('itinerary')
+  }
+
+  const handleAuth = async (mode: 'login' | 'register', email: string, password: string) => {
+    setAuthMessage(null)
+    const result = mode === 'login' ? await login(email, password) : await register(email, password)
+    if (!result.data?.user) {
+      setAuthMessage(result.error)
+      return
+    }
+
+    setUserEmail(result.data.user.email)
+    setAuthMessage(mode === 'login' ? 'Вход выполнен.' : 'Аккаунт создан.')
+    const serverState = await loadServerState()
+    setAppState((current) => mergeServerState(
+      current,
+      serverState.preferences.data?.preferences ?? null,
+      serverState.favorites.data?.favorites ?? null,
+      serverState.trips.data?.trips ?? null,
+    ))
+  }
+
+  const handleLogout = async () => {
+    await logout()
+    setUserEmail(null)
+    setAuthMessage('Вы вышли из аккаунта.')
+  }
+
+  const openTrip = (id: string) => {
+    setAppState((current) => ({ ...current, activeTripId: id }))
+    setItineraryOrigin('routes')
+    setScreen('itinerary')
+  }
+
+  const handleSmartSearch = async (query: string) => {
+    const cityNames = ['Москва', 'Санкт-Петербург', 'Казань', 'Сочи', 'Владивосток', 'Калининград']
+    const detectedCity = cityNames.find((cityName) => {
+      const normalizedQuery = query.toLocaleLowerCase('ru-RU')
+      return normalizedQuery.includes(cityName.toLocaleLowerCase('ru-RU'))
+    })
+    const smartPreferences = {
+      ...appState.preferences,
+      city: detectedCity || appState.preferences.city,
+      interests: [...appState.preferences.interests],
+      transportModes: [...appState.preferences.transportModes],
+    }
+
+    setAppState((current) => ({
+      ...current,
+      preferences: smartPreferences,
+    }))
+
+    const result = await generateItinerary(
+      smartPreferences,
+      {
+        hotel: appState.selections.hotel,
+        ticket: appState.selections.ticket,
+        excursion: appState.selections.excursion,
+      },
+      query,
+    )
+    if (result.data?.generated) {
+      const answer = result.data.generated.summary
+      const normalized = query.trim()
+      const trip: SavedTrip = {
+        id: crypto.randomUUID(),
+        createdAt: new Date().toISOString(),
+        preferences: {
+          ...smartPreferences,
+        },
+        selections: {
+          hotel: null,
+          ticket: null,
+          excursion: null,
+        },
+        generatedRoute: result.data.generated,
+      }
+      setAppState((current) => ({
+        ...current,
+        trips: [trip, ...current.trips],
+        activeTripId: trip.id,
+      }))
+      if (backendAvailable) void createTrip(trip)
+      setItineraryOrigin('home')
+      setScreen('itinerary')
+      return normalized ? `${normalized}: ${answer}` : answer
+    }
+    return `Запрос «${query}» принят. Уточните город, даты и интересы для точного маршрута.`
+  }
+
+  const handlePartnerClick = async (
+    partner: Partner,
+    offerTitle: string,
+    event: MouseEvent<HTMLAnchorElement>,
+  ) => {
+    void vkHaptic('light')
+    void trackPartnerClick(partner.category, partner.name, offerTitle)
+    const searchResult = await getPartnerSearchUrl({
+      category: partner.category,
+      city: appState.preferences.city,
+      startDate: appState.preferences.startDate,
+      endDate: appState.preferences.endDate,
+      offerTitle,
+      origin: 'Москва',
+    })
+    const targetUrl = searchResult.data?.url || partner.url
+    if (isVkMiniApp()) {
+      event.preventDefault()
+      await openVkLink(targetUrl)
+    }
+  }
+
+  return (
+    <div className="app-shell">
+      {screen === 'home' && (
+        <HomePage
+          onStart={startPlanning}
+          favorites={appState.favorites}
+          selectedCity={appState.preferences.city}
+          onCityChange={(city) => setAppState((current) => ({
+            ...current,
+            preferences: { ...current.preferences, city },
+          }))}
+          onSmartSearch={handleSmartSearch}
+          vkUser={vkUser}
+          onToggleFavorite={(category, title) => toggleFavorite(category, title)}
+        />
+      )}
+      {screen === 'wizard' && (
+        <Wizard
+          preferences={appState.preferences}
+          onPreferencesChange={(update) => setAppState((current) => ({
+            ...current,
+            preferences: update(current.preferences),
+          }))}
+          onDone={() => setScreen('offers')}
+          onBack={() => setScreen('home')}
+        />
+      )}
+      {screen === 'offers' && (
+        <OffersPage
+          selections={appState.selections}
+          favorites={appState.favorites}
+          preferences={appState.preferences}
+          partners={partners}
+          onPartner={handlePartnerClick}
+          onToggleFavorite={toggleFavorite}
+          onSelect={(category, title) => setAppState((current) => ({
+            ...current,
+            selections: {
+              ...current.selections,
+              [category]: current.selections[category] === title ? null : title,
+            },
+          }))}
+          onDone={generateTrip}
+          onBack={() => setScreen('wizard')}
+        />
+      )}
+      {screen === 'itinerary' && (activeTrip
+        ? <ItineraryPage onBack={() => setScreen(itineraryOrigin)} trip={activeTrip} />
+        : <main className="page itinerary-page">
+          <p>Маршрут не найден. Создайте новый план поездки.</p>
+          <button className="primary" type="button" onClick={startPlanning}>Создать маршрут</button>
+        </main>)}
+      {screen === 'routes' && (
+        <RoutesPage
+          trips={appState.trips}
+          onOpen={openTrip}
+          onBack={() => setScreen('home')}
+          onProfile={() => setScreen('profile')}
+          onNew={startPlanning}
+        />
+      )}
+      {screen === 'favorites' && (
+        <FavoritesPage
+          favorites={appState.favorites}
+          onRemove={(favorite) => toggleFavorite(favorite.category, favorite.title)}
+          onSearch={startPlanning}
+          onProfile={() => setScreen('profile')}
+          onExplore={startPlanning}
+        />
+      )}
+      {screen === 'profile' && (
+        <ProfilePage
+          onSearch={startPlanning}
+          onRoutes={() => setScreen('routes')}
+          onFavorites={() => setScreen('favorites')}
+          routeCount={appState.trips.length}
+          favoriteCount={appState.favorites.length}
+          backendAvailable={backendAvailable}
+          userEmail={userEmail}
+          vkUser={vkUser}
+          onAuth={handleAuth}
+          onLogout={handleLogout}
+          authMessage={authMessage}
+        />
+      )}
+      {showBottomNav && <BottomNav
+        active={activeNavScreen}
+        onChange={(nextScreen) => nextScreen === 'wizard' ? startPlanning() : setScreen(nextScreen)}
+      />}
+    </div>
+  )
+}
+
+export default App

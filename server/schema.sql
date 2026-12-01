@@ -1,0 +1,2 @@
+-- SQLite schema is initialized automatically by server/index.ts.
+-- This file documents the authoritative tables for tooling and migrations.

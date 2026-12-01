@@ -1,0 +1,165 @@
+import type { AppState, FavoriteItem, GeneratedRoute, SavedTrip, TripPreferences } from './appState'
+
+export const apiBaseUrl =
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.PROD ? '' : 'http://127.0.0.1:3001')
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<{ data: T | null; error: string | null }> {
+  try {
+    const response = await fetch(`${apiBaseUrl}${path}`, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+    })
+
+    if (response.status === 204) return { data: null, error: null }
+
+    const body = await response.json().catch(() => null)
+    if (!response.ok) {
+      return { data: null, error: body?.error || `Ошибка API: ${response.status}` }
+    }
+    return { data: body as T, error: null }
+  } catch {
+    return { data: null, error: 'Backend недоступен. Данные сохранены только на устройстве.' }
+  }
+}
+
+export async function checkApi(): Promise<boolean> {
+  try {
+    const response = await fetch(`${apiBaseUrl}/api/health`)
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
+export async function getCurrentUser() {
+  return request<{ user: { id: string; email: string } }>('/api/me')
+}
+
+export async function register(email: string, password: string) {
+  return request<{ user: { id: string; email: string } }>('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  })
+}
+
+export async function login(email: string, password: string) {
+  return request<{ user: { id: string; email: string } }>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  })
+}
+
+export async function logout() {
+  return request<null>('/api/auth/logout', { method: 'POST' })
+}
+
+export async function savePreferences(preferences: TripPreferences) {
+  return request<null>('/api/preferences', {
+    method: 'PUT',
+    body: JSON.stringify(preferences),
+  })
+}
+
+export async function saveFavorite(favorite: FavoriteItem, remove = false) {
+  return request<null>('/api/favorites', {
+    method: remove ? 'DELETE' : 'PUT',
+    body: JSON.stringify(favorite),
+  })
+}
+
+export async function createTrip(trip: SavedTrip) {
+  return request<{ trip: SavedTrip }>('/api/trips', {
+    method: 'POST',
+    body: JSON.stringify({
+      id: trip.id,
+      preferences: trip.preferences,
+      selections: trip.selections,
+      generatedRoute: trip.generatedRoute,
+    }),
+  })
+}
+
+export async function generateItinerary(
+  preferences: TripPreferences,
+  selections: SavedTrip['selections'],
+  query?: string,
+) {
+  return request<{
+    generated: GeneratedRoute
+    source: 'yandex' | 'demo'
+  }>('/api/ai/generate', {
+    method: 'POST',
+    body: JSON.stringify({ preferences, selections, query }),
+  })
+}
+
+export type Partner = {
+  category: 'hotel' | 'ticket' | 'excursion'
+  name: string
+  url: string
+}
+
+export async function getPartners() {
+  return request<{ partners: Partner[] }>('/api/partners')
+}
+
+export async function trackPartnerClick(
+  category: Partner['category'],
+  partnerName: string,
+  offerTitle: string,
+) {
+  return request<{ url: string }>('/api/partners/click', {
+    method: 'POST',
+    body: JSON.stringify({ category, partnerName, offerTitle }),
+  })
+}
+
+export async function getPartnerSearchUrl(payload: {
+  category: 'hotel' | 'ticket' | 'excursion'
+  city?: string
+  startDate?: string
+  endDate?: string
+  offerTitle?: string
+  origin?: string
+}) {
+  return request<{ url: string }>('/api/partners/search', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function loadServerState() {
+  const [preferences, favorites, trips] = await Promise.all([
+    request<{ preferences: TripPreferences }>('/api/preferences'),
+    request<{ favorites: FavoriteItem[] }>('/api/favorites'),
+    request<{ trips: SavedTrip[] }>('/api/trips'),
+  ])
+
+  return {
+    preferences,
+    favorites,
+    trips,
+  }
+}
+
+export function mergeServerState(
+  current: AppState,
+  preferences: TripPreferences | null,
+  favorites: FavoriteItem[] | null,
+  trips: SavedTrip[] | null,
+): AppState {
+  return {
+    ...current,
+    preferences: preferences ?? current.preferences,
+    favorites: favorites ?? current.favorites,
+    trips: trips ?? current.trips,
+  }
+}
