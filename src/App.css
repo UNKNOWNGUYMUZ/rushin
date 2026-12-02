@@ -535,8 +535,12 @@
 .offers-header { margin-bottom: 6px; }
 .wizard-header { grid-template-columns: 44px 1fr 44px; }
 .wizard-page {
-  padding: 67px 20px 30px;
+  padding: 67px 20px 100px;
   background: #f6f6f6;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  height: 100vh;
+  box-sizing: border-box;
 }
 .wizard-page .wizard-header {
   height: 40px;

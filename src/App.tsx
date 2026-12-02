@@ -419,11 +419,13 @@ function Wizard({
   onPreferencesChange,
   onDone,
   onBack,
+  onNavigate,
 }: {
   preferences: TripPreferences
   onPreferencesChange: (update: (current: TripPreferences) => TripPreferences) => void
   onDone: () => void
   onBack: () => void
+  onNavigate: (screen: Screen) => void
 }) {
   const [step, setStep] = useState(1)
   const [cityOpen, setCityOpen] = useState(false)
@@ -797,6 +799,23 @@ function Wizard({
         <button className="primary" type="button" onClick={next}>{step === 6 ? 'Сгенерировать маршрут' : 'Продолжить'}</button>
         <small>{step === 6 ? 'ИИ учтёт ваши ответы и соберёт план по дням' : 'Ответы можно изменить перед генерацией'}</small>
       </div>
+      <nav className="bottom-nav" aria-label="Основная навигация">
+        <button className="nav-item" onClick={() => onNavigate('home')} type="button">
+          <Home size={19} strokeWidth={2} /><span>Главная</span>
+        </button>
+        <button className="nav-item active" type="button">
+          <ClipboardList size={19} strokeWidth={2} /><span>Планер</span>
+        </button>
+        <button className="nav-item" onClick={() => onNavigate('routes')} type="button">
+          <Map size={19} strokeWidth={2} /><span>Маршруты</span>
+        </button>
+        <button className="nav-item" onClick={() => onNavigate('favorites')} type="button">
+          <Heart size={19} strokeWidth={2} /><span>Избранное</span>
+        </button>
+        <button className="nav-item" onClick={() => onNavigate('profile')} type="button">
+          <UserRound size={19} strokeWidth={2} /><span>Профиль</span>
+        </button>
+      </nav>
     </main>
   )
 }
@@ -1538,6 +1557,7 @@ function ProfilePage({
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
+  // В VK Mini App пользователь уже авторизован через VK
   return (
     <main className="page profile-page">
       <header className="routes-header profile-header">
@@ -1546,13 +1566,13 @@ function ProfilePage({
         <div className="profile-header-icon" aria-hidden="true"><UserRound size={22} fill="#0351fc" /></div>
       </header>
       <h1>Твои путешествия</h1>
-      {userEmail && (
+      {(userEmail || vkUser) && (
         <>
           <p className="profile-note">Данные профиля сохранены на устройстве и синхронизируются с аккаунтом.</p>
           {vkUser && (
             <section className="profile-vk">
               {vkUser.photo200 && <img src={vkUser.photo200} alt="" />}
-              <span><strong>{vkUser.firstName} {vkUser.lastName}</strong><small>VK Mini App · ID {vkUser.id}</small></span>
+              <span><strong>{vkUser.firstName} {vkUser.lastName}</strong><small>VK Mini App</small></span>
             </section>
           )}
           <button className="profile-link" type="button" onClick={onRoutes}>
@@ -1568,12 +1588,14 @@ function ProfilePage({
         </>
       )}
       <section className="profile-auth">
-        <h2>{userEmail ? 'Аккаунт' : 'Вход и синхронизация'}</h2>
+        <h2>{userEmail ? 'Аккаунт' : vkUser ? 'Аккаунт VK' : 'Вход и синхронизация'}</h2>
         {userEmail ? (
           <>
             <strong className="profile-email">{userEmail}</strong>
             <button className="profile-auth-submit" type="button" onClick={onLogout}>Выйти</button>
           </>
+        ) : vkUser ? (
+          <p className="profile-auth-message">Вы вошли через VK. Данные синхронизируются автоматически.</p>
         ) : (
           <>
             <div className="profile-auth-tabs">
@@ -1596,6 +1618,7 @@ function ProfilePage({
             >
               {mode === 'login' ? 'Войти' : 'Зарегистрироваться'}
             </button>
+            <p className="profile-auth-note">Регистрация нужна для синхронизации данных между устройствами. В VK Mini App авторизация происходит автоматически.</p>
           </>
         )}
         {authMessage && <p className="profile-auth-message">{authMessage}</p>}
@@ -1865,6 +1888,7 @@ function App() {
           }))}
           onDone={() => setScreen('offers')}
           onBack={() => setScreen('home')}
+          onNavigate={setScreen}
         />
       )}
       {screen === 'offers' && (
