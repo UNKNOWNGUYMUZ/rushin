@@ -9,6 +9,7 @@ import '@fontsource/unbounded/600.css'
 import '@fontsource/unbounded/700.css'
 import './index.css'
 import App from './App.tsx'
+import { loadRuntimeConfig } from './api'
 import { initVkBridge, setVkInsets, subscribeToVkInsets } from './vk'
 
 const vkAppId = import.meta.env.VITE_VK_APP_ID
@@ -18,6 +19,8 @@ if (vkAppId) {
   appIdMeta.content = vkAppId
   document.head.appendChild(appIdMeta)
 }
+
+void loadRuntimeConfig()
 
 void initVkBridge().then((ready) => {
   if (ready) {

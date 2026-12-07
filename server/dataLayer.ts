@@ -1,0 +1,360 @@
+import crypto from 'node:crypto'
+
+export type TripPreferencesInput = {
+  city?: unknown
+  startDate?: unknown
+  endDate?: unknown
+  adults?: unknown
+  children?: unknown
+  groupType?: unknown
+  interests?: unknown
+  pace?: unknown
+  transportModes?: unknown
+  walkingDistance?: unknown
+  dailyBudget?: unknown
+  wishes?: unknown
+  accessibility?: unknown
+}
+
+export type Attraction = {
+  id: string
+  city: string
+  title: string
+  category: string
+  openHours: string
+  seasonality: string
+  ticketPrice: number | null
+  currency: 'RUB'
+  lat: number
+  lng: number
+  durationMin: number
+  indoor: boolean
+  accessibility: 'full' | 'partial' | 'none'
+}
+
+export type UgcSignal = {
+  attractionId: string
+  rating: number
+  reviews: number
+  sentiment: number
+}
+
+export type WeatherDay = {
+  date: string
+  condition: 'sunny' | 'cloudy' | 'rain' | 'snow' | 'frost' | 'heat'
+  tempMin: number
+  tempMax: number
+  precipitationChance: number
+}
+
+export type CityEvent = {
+  id: string
+  city: string
+  title: string
+  category: string
+  startDate: string
+  endDate: string
+}
+
+export type TransportOffer = {
+  id: string
+  mode: 'plane' | 'train' | 'bus' | 'car' | 'suburban'
+  title: string
+  fromStation: string
+  toStation: string
+  departTime: string
+  arriveTime: string
+  transferMinutes: number | null
+  transferHub: string | null
+  pricePerPerson: number | null
+  priceSource: 'partner-api' | 'yandex-rasp' | 'unavailable'
+  link: string
+}
+
+export type StayOffer = {
+  id: string
+  title: string
+  type: 'hotel' | 'apartment' | 'hostel' | 'private' | 'other'
+  stars: number | null
+  area: 'center' | 'suburb' | 'outside'
+  distanceToCenterKm: number
+  pricePerNight: number | null
+  priceSource: 'partner-api' | 'unavailable'
+  link: string
+  dietaryMatches: string[]
+}
+
+export type DataContext = {
+  city: string
+  origin: string
+  startDate: string
+  endDate: string
+  days: number
+  attractions: Attraction[]
+  ugc: UGC[]
+  weather: WeatherDay[]
+  events: CityEvent[]
+  tickets: TransportOffer[]
+  stays: StayOffer[]
+  unavailable: string[]
+}
+
+type UGC = UgcSignal
+
+const CITY_CATALOG: Record<string, Attraction[]> = {
+  'Санкт-Петербург': [
+    { id: 'spb-hermitage', city: 'Санкт-Петербург', title: 'Эрмитаж', category: 'Музеи', openHours: '11:00–18:00, пн — выходной', seasonality: 'круглый год', ticketPrice: 500, currency: 'RUB', lat: 59.9398, lng: 30.3146, durationMin: 180, indoor: true, accessibility: 'partial' },
+    { id: 'spb-peterhof', city: 'Санкт-Петербург', title: 'Петергоф', category: 'Архитектура', openHours: '10:30–18:00', seasonality: 'май–октябрь (фонтаны)', ticketPrice: 1000, currency: 'RUB', lat: 59.8848, lng: 29.9086, durationMin: 240, indoor: false, accessibility: 'partial' },
+    { id: 'spb-russian-museum', city: 'Санкт-Петербург', title: 'Русский музей', category: 'Музеи', openHours: '10:00–18:00', seasonality: 'круглый год', ticketPrice: 450, currency: 'RUB', lat: 59.9386, lng: 30.3324, durationMin: 150, indoor: true, accessibility: 'full' },
+    { id: 'spb-isaac', city: 'Санкт-Петербург', title: 'Исаакиевский собор', category: 'Архитектура', openHours: '10:00–18:00', seasonality: 'круглый год', ticketPrice: 400, currency: 'RUB', lat: 59.9342, lng: 30.3061, durationMin: 60, indoor: true, accessibility: 'none' },
+    { id: 'spb-summer-garden', city: 'Санкт-Петербург', title: 'Летний сад', category: 'Парки', openHours: '10:00–21:00', seasonality: 'май–сентябрь', ticketPrice: 0, currency: 'RUB', lat: 59.9451, lng: 30.3342, durationMin: 90, indoor: false, accessibility: 'full' },
+    { id: 'spb-mariinsky', city: 'Санкт-Петербург', title: 'Мариинский театр', category: 'Культура', openHours: 'по спектаклям', seasonality: 'круглый год', ticketPrice: 2000, currency: 'RUB', lat: 59.9256, lng: 30.296, durationMin: 180, indoor: true, accessibility: 'full' },
+    { id: 'spb-faberge', city: 'Санкт-Петербург', title: 'Музей Фаберже', category: 'История', openHours: '10:00–20:45', seasonality: 'круглый год', ticketPrice: 600, currency: 'RUB', lat: 59.9449, lng: 30.3406, durationMin: 90, indoor: true, accessibility: 'full' },
+    { id: 'spb-nevsky', city: 'Санкт-Петербург', title: 'Невский проспект', category: 'Архитектура', openHours: 'круглосуточно', seasonality: 'круглый год', ticketPrice: 0, currency: 'RUB', lat: 59.9311, lng: 30.3353, durationMin: 120, indoor: false, accessibility: 'partial' },
+  ],
+  'Москва': [
+    { id: 'msk-tretyakov', city: 'Москва', title: 'Третьяковская галерея', category: 'Музеи', openHours: '10:00–18:00, пн — выходной', seasonality: 'круглый год', ticketPrice: 600, currency: 'RUB', lat: 55.7415, lng: 37.6208, durationMin: 150, indoor: true, accessibility: 'full' },
+    { id: 'msk-kremlin', city: 'Москва', title: 'Московский Кремль', category: 'История', openHours: '10:00–17:00, чт — выходной', seasonality: 'круглый год', ticketPrice: 700, currency: 'RUB', lat: 55.752, lng: 37.6175, durationMin: 180, indoor: false, accessibility: 'partial' },
+    { id: 'msk-gorky', city: 'Москва', title: 'Парк Горького', category: 'Парки', openHours: 'круглосуточно', seasonality: 'круглый год', ticketPrice: 0, currency: 'RUB', lat: 55.7313, lng: 37.6019, durationMin: 120, indoor: false, accessibility: 'full' },
+    { id: 'msk-zaryadye', city: 'Москва', title: 'Зарядье', category: 'Природа', openHours: '10:00–21:00', seasonality: 'круглый год', ticketPrice: 0, currency: 'RUB', lat: 55.7512, lng: 37.6293, durationMin: 90, indoor: false, accessibility: 'full' },
+    { id: 'msk-vdnh', city: 'Москва', title: 'ВДНХ', category: 'Архитектура', openHours: '09:00–22:00', seasonality: 'круглый год', ticketPrice: 0, currency: 'RUB', lat: 55.8264, lng: 37.6377, durationMin: 180, indoor: false, accessibility: 'full' },
+    { id: 'msk-bolshoi', city: 'Москва', title: 'Большой театр', category: 'Культура', openHours: 'по спектаклям', seasonality: 'круглый год', ticketPrice: 3000, currency: 'RUB', lat: 55.7601, lng: 37.6186, durationMin: 180, indoor: true, accessibility: 'full' },
+  ],
+  'Казань': [
+    { id: 'kzn-kremlin', city: 'Казань', title: 'Казанский кремль', category: 'История', openHours: '08:00–22:00', seasonality: 'круглый год', ticketPrice: 0, currency: 'RUB', lat: 55.7989, lng: 49.1055, durationMin: 150, indoor: false, accessibility: 'partial' },
+    { id: 'kzn-kul-sharif', city: 'Казань', title: 'Мечеть Кул-Шариф', category: 'Архитектура', openHours: '09:00–19:00', seasonality: 'круглый год', ticketPrice: 0, currency: 'RUB', lat: 55.7983, lng: 49.1053, durationMin: 60, indoor: true, accessibility: 'partial' },
+    { id: 'kzn-bauman', city: 'Казань', title: 'Улица Баумана', category: 'Архитектура', openHours: 'круглосуточно', seasonality: 'круглый год', ticketPrice: 0, currency: 'RUB', lat: 55.7877, lng: 49.1222, durationMin: 90, indoor: false, accessibility: 'full' },
+    { id: 'kzn-riviera', city: 'Казань', title: 'Аквапарк «Ривьера»', category: 'Развлечения', openHours: '10:00–22:00', seasonality: 'круглый год', ticketPrice: 1800, currency: 'RUB', lat: 55.7774, lng: 49.1222, durationMin: 240, indoor: true, accessibility: 'full' },
+  ],
+  'Сочи': [
+    { id: 'sch-rosa', city: 'Сочи', title: 'Роза Хутор', category: 'Природа', openHours: '09:00–18:00', seasonality: 'круглый год (лыжи — зима)', ticketPrice: 2000, currency: 'RUB', lat: 43.5692, lng: 40.32, durationMin: 300, indoor: false, accessibility: 'partial' },
+    { id: 'sch-arboretum', city: 'Сочи', title: 'Сочинский дендрарий', category: 'Парки', openHours: '08:00–20:00', seasonality: 'круглый год', ticketPrice: 350, currency: 'RUB', lat: 43.5803, lng: 39.7401, durationMin: 150, indoor: false, accessibility: 'partial' },
+    { id: 'sch-olympiapark', city: 'Сочи', title: 'Олимпийский парк', category: 'Архитектура', openHours: 'круглосуточно', seasonality: 'круглый год', ticketPrice: 0, currency: 'RUB', lat: 43.4062, lng: 39.9577, durationMin: 180, indoor: false, accessibility: 'full' },
+    { id: 'sch-seaside', city: 'Сочи', title: 'Приморская набережная', category: 'Природа', openHours: 'круглосуточно', seasonality: 'круглый год', ticketPrice: 0, currency: 'RUB', lat: 43.5852, lng: 39.7231, durationMin: 90, indoor: false, accessibility: 'full' },
+  ],
+}
+
+const UGC_BY_CITY: Record<string, UGC[]> = {
+  'Санкт-Петербург': [
+    { attractionId: 'spb-hermitage', rating: 4.8, reviews: 126400, sentiment: 0.82 },
+    { attractionId: 'spb-peterhof', rating: 4.7, reviews: 78400, sentiment: 0.79 },
+    { attractionId: 'spb-russian-museum', rating: 4.6, reviews: 41200, sentiment: 0.71 },
+    { attractionId: 'spb-isaac', rating: 4.5, reviews: 63100, sentiment: 0.66 },
+    { attractionId: 'spb-summer-garden', rating: 4.6, reviews: 18200, sentiment: 0.7 },
+    { attractionId: 'spb-mariinsky', rating: 4.8, reviews: 22100, sentiment: 0.84 },
+    { attractionId: 'spb-faberge', rating: 4.7, reviews: 15800, sentiment: 0.8 },
+    { attractionId: 'spb-nevsky', rating: 4.4, reviews: 88900, sentiment: 0.6 },
+  ],
+  'Москва': [
+    { attractionId: 'msk-tretyakov', rating: 4.7, reviews: 54300, sentiment: 0.78 },
+    { attractionId: 'msk-kremlin', rating: 4.6, reviews: 97100, sentiment: 0.72 },
+    { attractionId: 'msk-gorky', rating: 4.5, reviews: 34800, sentiment: 0.69 },
+    { attractionId: 'msk-zaryadye', rating: 4.6, reviews: 29600, sentiment: 0.71 },
+    { attractionId: 'msk-vdnh', rating: 4.4, reviews: 45300, sentiment: 0.63 },
+    { attractionId: 'msk-bolshoi', rating: 4.8, reviews: 18900, sentiment: 0.85 },
+  ],
+  'Казань': [
+    { attractionId: 'kzn-kremlin', rating: 4.7, reviews: 38200, sentiment: 0.76 },
+    { attractionId: 'kzn-kul-sharif', rating: 4.8, reviews: 21400, sentiment: 0.81 },
+    { attractionId: 'kzn-bauman', rating: 4.4, reviews: 17600, sentiment: 0.58 },
+    { attractionId: 'kzn-riviera', rating: 4.3, reviews: 9800, sentiment: 0.55 },
+  ],
+  'Сочи': [
+    { attractionId: 'sch-rosa', rating: 4.6, reviews: 41200, sentiment: 0.74 },
+    { attractionId: 'sch-arboretum', rating: 4.5, reviews: 24700, sentiment: 0.66 },
+    { attractionId: 'sch-olympiapark', rating: 4.4, reviews: 19300, sentiment: 0.6 },
+    { attractionId: 'sch-seaside', rating: 4.3, reviews: 30100, sentiment: 0.57 },
+  ],
+}
+
+const EVENT_CATALOG: CityEvent[] = [
+  { id: 'ev-spb-white-nights', city: 'Санкт-Петербург', title: 'Белые ночи', category: 'Культура', startDate: '2027-06-01', endDate: '2027-07-15' },
+  { id: 'ev-spb-gastro', city: 'Санкт-Петербург', title: 'Гастрономический фестиваль «Петербургский завтрак»', category: 'Гастрономия', startDate: '2027-06-10', endDate: '2027-06-14' },
+  { id: 'ev-msk-vdnh-fest', city: 'Москва', title: 'Фестиваль на ВДНХ', category: 'Развлечения', startDate: '2027-06-05', endDate: '2027-06-20' },
+  { id: 'ev-kzn-sabantuy', city: 'Казань', title: 'Сабантуй', category: 'Культура', startDate: '2027-06-20', endDate: '2027-06-22' },
+]
+
+function travelingDates(preferences: TripPreferencesInput) {
+  const startDate = String(preferences.startDate || '')
+  const endDate = String(preferences.endDate || startDate)
+  const start = new Date(`${startDate}T00:00:00`)
+  const end = new Date(`${endDate}T00:00:00`)
+  const days = Number.isFinite(start.getTime()) && Number.isFinite(end.getTime())
+    ? Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000) + 1)
+    : 1
+  return { startDate, endDate, days, start }
+}
+
+function seasonMonth(start: Date): number {
+  return Number.isFinite(start.getTime()) ? start.getMonth() + 1 : 1
+}
+
+function buildWeather(startDate: string, days: number, month: number): WeatherDay[] {
+  const base = new Date(`${startDate}T00:00:00`)
+  const winter = month === 12 || month <= 2
+  const summer = month >= 6 && month <= 8
+  return Array.from({ length: days }, (_, index) => {
+    const date = new Date(base)
+    date.setDate(date.getDate() + index)
+    const iso = date.toISOString().slice(0, 10)
+    const seed = (date.getDate() * 7 + month * 3) % 10
+    const condition: WeatherDay['condition'] = winter ? (seed > 7 ? 'snow' : 'frost') : summer ? (seed > 8 ? 'rain' : seed > 6 ? 'cloudy' : 'sunny') : (seed > 7 ? 'rain' : 'cloudy')
+    return {
+      date: iso,
+      condition,
+      tempMin: winter ? -12 : summer ? 16 : 6,
+      tempMax: winter ? -3 : summer ? 25 : 14,
+      precipitationChance: condition === 'rain' ? 70 : condition === 'snow' ? 65 : condition === 'cloudy' ? 30 : 10,
+    }
+  })
+}
+
+function isAttractionInSeason(attraction: Attraction, month: number) {
+  if (attraction.seasonality === 'круглый год') return true
+  if (attraction.seasonality.includes('май–октябрь')) return month >= 5 && month <= 10
+  if (attraction.seasonality.includes('май–сентябрь')) return month >= 5 && month <= 9
+  return true
+}
+
+function partnerTickets(city: string, origin: string): TransportOffer[] {
+  const hasPartner = Boolean(process.env.TUTU_AFFILIATE_URL)
+  const unavailable = !hasPartner
+  return [
+    {
+      id: 'ticket-train-1',
+      mode: 'train',
+      title: 'Поезд · плацкарт',
+      fromStation: origin,
+      toStation: city,
+      departTime: '21:40',
+      arriveTime: '08:20',
+      transferMinutes: null,
+      transferHub: null,
+      pricePerPerson: null,
+      priceSource: unavailable ? 'unavailable' : 'partner-api',
+      link: process.env.TUTU_AFFILIATE_URL || 'https://www.tutu.ru/',
+    },
+    {
+      id: 'ticket-train-2',
+      mode: 'train',
+      title: 'Поезд · купе',
+      fromStation: origin,
+      toStation: city,
+      departTime: '21:40',
+      arriveTime: '08:20',
+      transferMinutes: null,
+      transferHub: null,
+      pricePerPerson: null,
+      priceSource: unavailable ? 'unavailable' : 'partner-api',
+      link: process.env.TUTU_AFFILIATE_URL || 'https://www.tutu.ru/',
+    },
+    {
+      id: 'ticket-plane-1',
+      mode: 'plane',
+      title: 'Самолёт · эконом, с пересадкой',
+      fromStation: origin,
+      toStation: city,
+      departTime: '10:05',
+      arriveTime: '16:40',
+      transferMinutes: 145,
+      transferHub: 'Москва, Шереметьево',
+      pricePerPerson: null,
+      priceSource: unavailable ? 'unavailable' : 'partner-api',
+      link: process.env.TUTU_AFFILIATE_URL || 'https://www.tutu.ru/',
+    },
+  ]
+}
+
+function partnerStays(city: string): StayOffer[] {
+  const hasPartner = Boolean(process.env.YANDEX_TRAVEL_URL)
+  const source: StayOffer['priceSource'] = hasPartner ? 'partner-api' : 'unavailable'
+  return [
+    {
+      id: 'stay-hotel-center',
+      title: `Отель в центре ${city}`,
+      type: 'hotel',
+      stars: 4,
+      area: 'center',
+      distanceToCenterKm: 0.8,
+      pricePerNight: null,
+      priceSource: source,
+      link: process.env.YANDEX_TRAVEL_URL || 'https://travel.yandex.ru/',
+      dietaryMatches: ['без ограничений', 'вегетарианская'],
+    },
+    {
+      id: 'stay-apartment-center',
+      title: 'Апартаменты с кухней',
+      type: 'apartment',
+      stars: null,
+      area: 'center',
+      distanceToCenterKm: 1.4,
+      pricePerNight: null,
+      priceSource: source,
+      link: process.env.YANDEX_TRAVEL_URL || 'https://travel.yandex.ru/',
+      dietaryMatches: ['без ограничений', 'вегетарианская', 'веганская', 'халяль', 'кошерная', 'без глютена'],
+    },
+    {
+      id: 'stay-hotel-suburb',
+      title: 'Отель в пригороде с парковкой',
+      type: 'hotel',
+      stars: 3,
+      area: 'suburb',
+      distanceToCenterKm: 7.5,
+      pricePerNight: null,
+      priceSource: source,
+      link: process.env.YANDEX_TRAVEL_URL || 'https://travel.yandex.ru/',
+      dietaryMatches: ['без ограничений'],
+    },
+  ]
+}
+
+export function collectContext(preferences: TripPreferencesInput): DataContext {
+  const city = String(preferences.city || 'Санкт-Петербург')
+  const origin = String((preferences as { origin?: unknown }).origin || 'Москва')
+  const { startDate, endDate, days, start } = travelingDates(preferences)
+  const month = seasonMonth(start)
+  const unavailable: string[] = []
+
+  const catalog = CITY_CATALOG[city] ?? CITY_CATALOG['Санкт-Петербург']
+  const attractions = catalog.filter((item) => isAttractionInSeason(item, month))
+  if (catalog.length !== attractions.length) {
+    unavailable.push('часть сезонных объектов закрыта в выбранный период')
+  }
+
+  const ugc = UGC_BY_CITY[city] ?? []
+  if (!ugc.length) unavailable.push('нет UGC-данных по городу — рейтинги недоступны')
+
+  const weather = buildWeather(startDate, days, month)
+  const events = EVENT_CATALOG.filter((event) =>
+    event.city === city && event.startDate <= endDate && event.endDate >= startDate,
+  )
+  if (!events.length) unavailable.push('календарь событий на выбранные даты пуст')
+
+  const tickets = partnerTickets(city, origin)
+  const stays = partnerStays(city)
+  if (tickets.every((ticket) => ticket.priceSource === 'unavailable')) {
+    unavailable.push('цены на билеты не подключены — партнёрский API недоступен')
+  }
+  if (stays.every((stay) => stay.priceSource === 'unavailable')) {
+    unavailable.push('цены на жильё не подключены — партнёрский API недоступен')
+  }
+
+  return {
+    city,
+    origin,
+    startDate,
+    endDate,
+    days,
+    attractions,
+    ugc,
+    weather,
+    events,
+    tickets,
+    stays,
+    unavailable,
+  }
+}
+
+export function offerBoardId() {
+  return crypto.randomUUID()
+}

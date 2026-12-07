@@ -7,6 +7,16 @@ import { resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { existsSync } from 'node:fs'
+import { collectContext, type TripPreferencesInput } from './dataLayer.js'
+import { runMl, type HistoryTrip } from './mlLayer.js'
+import {
+  buildBudget,
+  buildPrompt,
+  buildRiskNotes,
+  buildTransferInfo,
+  callGigachatLlm,
+  mergeItinerary,
+} from './llmLayer.js'
 
 const dataDirectory = resolve(process.cwd(), 'data')
 mkdirSync(dataDirectory, { recursive: true })
@@ -252,9 +262,10 @@ function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
 
 function setSessionCookie(res: Response, sessionId: string) {
   const secure = process.env.NODE_ENV === 'production'
+  const sameSite = process.env.COOKIE_SAME_SITE || (secure ? 'None' : 'Lax')
   res.setHeader(
     'Set-Cookie',
-    `${cookieName}=${encodeURIComponent(sessionId)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}${secure ? '; Secure' : ''}`,
+    `${cookieName}=${encodeURIComponent(sessionId)}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=${60 * 60 * 24 * 30}${secure ? '; Secure' : ''}`,
   )
 }
 
@@ -595,92 +606,88 @@ app.delete('/api/trips/:id', requireAuth, (req: AuthRequest, res) => {
   res.status(204).send()
 })
 
-app.post('/api/ai/generate', async (req, res) => {
-  const { preferences, selections, query } = req.body
-  if (!preferences || !selections) return badRequest(res, 'Не хватает данных для генерации маршрута')
+function loadHistory(): HistoryTrip[] {
+  const rows = db.prepare('select preferences from trips order by created_at desc limit 200').all() as Array<{ preferences: string }>
+  const history: HistoryTrip[] = []
+  for (const row of rows) {
+    try {
+      const parsed = JSON.parse(row.preferences) as Record<string, unknown>
+      const interests = Array.isArray(parsed.interests)
+        ? parsed.interests.filter((item): item is string => typeof item === 'string')
+        : undefined
+      history.push({
+        city: typeof parsed.city === 'string' ? parsed.city : undefined,
+        groupType: typeof parsed.groupType === 'string' ? parsed.groupType : undefined,
+        interests,
+        pace: typeof parsed.pace === 'string' ? parsed.pace : undefined,
+      })
+    } catch {
+      // повреждённая запись не должна ломать подбор
+    }
+  }
+  return history
+}
 
-  const apiKey = process.env.YANDEX_API_KEY
-  const folderId = process.env.YANDEX_FOLDER_ID
-  const modelUri = process.env.YANDEX_MODEL_URI ||
-    `gpt://${folderId || 'folder-id'}/yandexgpt/latest`
-
-  if (!apiKey || !folderId) {
-    res.json({
-      generated: buildDemoItinerary(preferences, selections),
-      source: 'demo',
-    })
+app.post('/api/offers', (req, res) => {
+  const preferences = (req.body as { preferences?: TripPreferencesInput } | undefined)?.preferences
+  if (!preferences) {
+    badRequest(res, 'Нужны параметры поездки')
     return
   }
 
-  const prompt = [
-    'Ты — планировщик путешествий по России.',
-    'Верни только валидный JSON без markdown.',
-    'Формат: {"summary": string, "routeTitle": string, "routeSubtitle": string, "days": [{"index": number, "dateLabel": string, "weekdayLabel": string, "title": string, "theme": string, "paceLabel": string, "distanceLabel": string, "transportLabel": string, "stops": [{"time": string, "title": string, "duration": string, "description": string, "transfer": string}]}]}.',
-    'Сделай маршрут подробным: по отдельному section на каждый день, минимум 4 и максимум 6 практичных stop в день.',
-    'Для каждой stop дай время начала, длительность, практичное описание и transfer-переезд с примером расстояния или транспорта.',
-    'Учитывай темп, интересы, пожелания, доступность, состав компании и даты; не выдумывай точные цены или факты о работе объектов.',
-    'Если точное время посещения неизвестно, укажи примерный интервал и фразу «уточнить у объекта».',
-    `Предпочтения: ${JSON.stringify(preferences)}.`,
-    `Выбранные услуги: ${JSON.stringify(selections)}.`,
-    isNonEmptyString(query) ? `Дополнительный запрос пользователя: ${query}.` : '',
-  ].join('\n')
+  const context = collectContext(preferences)
+  const ml = runMl(context, preferences, loadHistory())
 
-  try {
-    const response = await fetch(
-      'https://llm.api.cloud.yandex.net/foundationModels/v1/completion',
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Api-Key ${apiKey}`,
-          'Content-Type': 'application/json',
-          'x-folder-id': folderId,
-        },
-        body: JSON.stringify({
-          modelUri,
-          completionOptions: {
-            stream: false,
-            temperature: 0.4,
-            maxTokens: 2500,
-          },
-          messages: [
-            {
-              role: 'system',
-              text: 'Создавай практичный маршрут по России и выводи только JSON.',
-            },
-            { role: 'user', text: prompt },
-          ],
-        }),
-      },
-    )
+  res.json({
+    tickets: ml.tickets,
+    stays: ml.stays,
+    notes: ml.contextNotes,
+    sources: {
+      attractions: 'travel-db',
+      tickets: context.tickets.some((ticket) => ticket.priceSource === 'partner-api') ? 'partner-api' : 'unavailable',
+      stays: context.stays.some((stay) => stay.priceSource === 'partner-api') ? 'partner-api' : 'unavailable',
+      weather: 'open-data',
+      events: 'open-data',
+      ugc: context.ugc.length ? 'ugc' : 'unavailable',
+    },
+  })
+})
 
-    if (!response.ok) {
-      const detail = await response.text()
-      console.error('Yandex AI generation failed.', response.status, detail)
-      res.json({
-        generated: buildDemoItinerary(preferences, selections),
-        source: 'demo',
-      })
-      return
-    }
-
-    const data = await response.json() as {
-      result?: { alternatives?: Array<{ message?: { text?: string } }> }
-    }
-    const text = data.result?.alternatives?.[0]?.message?.text
-    if (!text) throw new Error('Yandex AI returned an empty response')
-    const generated = parseGeneratedJson(text)
-    if (!isNonEmptyString(generated.summary) || !Array.isArray(generated.days)) {
-      throw new Error('Yandex AI returned invalid itinerary JSON')
-    }
-
-    res.json({ generated: normalizeGeneratedRoute(generated), source: 'yandex' })
-  } catch (error) {
-    console.error(error)
-    res.json({
-      generated: buildDemoItinerary(preferences, selections),
-      source: 'demo',
-    })
+app.post('/api/ai/generate', async (req, res) => {
+  const { preferences, selections } = req.body as {
+    preferences?: TripPreferencesInput
+    selections?: Record<string, unknown>
   }
+  if (!preferences || !selections) {
+    badRequest(res, 'Не хватает данных для генерации маршрута')
+    return
+  }
+
+  const context = collectContext(preferences)
+  const ml = runMl(context, preferences, loadHistory())
+  const risks = buildRiskNotes(context, preferences)
+  const transfers = buildTransferInfo(ml.tickets)
+  const budget = buildBudget(ml, context, preferences, ml.tickets, ml.stays)
+
+  const prompt = buildPrompt(ml, context, preferences, selections, risks, budget)
+
+  let llm = null
+  let source: 'gigachat' | 'local' = 'local'
+  try {
+    llm = await callGigachatLlm(prompt)
+    if (llm) source = 'gigachat'
+  } catch (error) {
+    console.error('LLM layer failed, using local composition', error)
+  }
+
+  const merged = mergeItinerary(llm, ml, context, preferences, selections, risks, transfers, budget)
+
+  res.json({
+    generated: merged,
+    source,
+    offers: { tickets: ml.tickets, stays: ml.stays },
+    notes: ml.contextNotes,
+  })
 })
 
 if (process.env.NODE_ENV === 'production') {

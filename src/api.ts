@@ -4,12 +4,29 @@ export const apiBaseUrl =
   import.meta.env.VITE_API_BASE_URL ||
   (import.meta.env.PROD ? '' : 'http://127.0.0.1:3001')
 
+let runtimeApiBaseUrl: string | null = null
+
+export async function loadRuntimeConfig(): Promise<void> {
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}runtime-config.json`, { cache: 'no-store' })
+    if (!response.ok) return
+    const config = await response.json() as { apiBaseUrl?: string }
+    runtimeApiBaseUrl = typeof config.apiBaseUrl === 'string' ? config.apiBaseUrl.replace(/\/$/, '') : null
+  } catch {
+    runtimeApiBaseUrl = null
+  }
+}
+
+export function getApiBaseUrl(): string {
+  return runtimeApiBaseUrl ?? apiBaseUrl
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<{ data: T | null; error: string | null }> {
   try {
-    const response = await fetch(`${apiBaseUrl}${path}`, {
+    const response = await fetch(`${getApiBaseUrl()}${path}`, {
       ...options,
       credentials: 'include',
       headers: {
@@ -32,7 +49,7 @@ async function request<T>(
 
 export async function checkApi(): Promise<boolean> {
   try {
-    const response = await fetch(`${apiBaseUrl}/api/health`)
+    const response = await fetch(`${getApiBaseUrl()}/api/health`)
     return response.ok
   } catch {
     return false

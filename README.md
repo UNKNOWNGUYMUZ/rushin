@@ -39,56 +39,42 @@ API доступен на `http://127.0.0.1:3001`. SQLite не требует о
 4. Загрузите production-сборку на HTTPS-хостинг и запустите Express/API на том же домене.
 5. Включите приложение в тестовом режиме и проверьте launch params `vk_app_id`, `vk_user_id`, `vk_platform`.
 
-## Yandex AI
+## GigaChat (LLM)
 
-Без ключа endpoint `/api/ai/generate` возвращает безопасный demo-маршрут. Для реальной генерации задайте серверные переменные:
-
-```dotenv
-YANDEX_API_KEY=<API-ключ сервисного аккаунта>
-YANDEX_FOLDER_ID=<ID каталога Yandex Cloud>
-YANDEX_MODEL_URI=<необязательно, URI модели>
-```
-
-Ключи задаются только в `.env` backend-процесса и не передаются frontend. Рекомендуемый формат модели:
-
-```text
-gpt://<folder-id>/yandexgpt/latest
-```
-
-## Партнёры
-
-Каталог переходов хранится в backend-переменных:
+Единственный LLM-провайдер. Без ключей `/api/ai/generate` возвращает локальную сборку маршрута на основе ML-подбора (source: "local"). С ключами маршрут пишет GigaChat (source: "gigachat").
 
 ```dotenv
-PARTNER_HOTELS_URL=https://www.booking.com/
-PARTNER_TICKETS_URL=https://www.tutu.ru/
-PARTNER_EXCURSIONS_URL=https://experience.tripster.ru/
+GIGACHAT_CLIENT_ID=<Client ID из личного кабинета GigaChat>
+GIGACHAT_CLIENT_SECRET=<Client Secret>
+GIGACHAT_SCOPE=GIGACHAT_API_PERS
+GIGACHAT_MODEL=GigaChat
 ```
 
-Приложение открывает партнёра через backend endpoint и фиксирует только категорию, название партнёра и название демо-предложения. Платёжные и персональные данные не передаются.
+Альтернатива — готовый ключ авторизации: GIGACHAT_AUTH_KEY=<ключ>.
 
-### Реальные партнёры
+GigaChat использует сертификат НУЦ Минцифры. Корневой сертификат лежит в server/certs/russian_trusted_root_ca.pem и обязательно должен ехать вместе с кодом: без него TLS-соединение не установится.
 
-Для Яндекс Путешествий, Travelpayouts и Туту нужны официальные partner credentials. API и booking-транзакции не включены до предоставления доступов:
+## Деплой API на reg.ru (VPS)
 
-```dotenv
-YANDEX_TRAVEL_URL=https://travel.yandex.ru/
-TRAVELPAYOUTS_MARKER=
-TRAVELPAYOUTS_API_TOKEN=
-TUTU_AFFILIATE_URL=https://www.tutu.ru/
+ruseen.ru на GitHub Pages — только статика, API там работать не может. Бэкенд разворачивается на отдельный сервер, а фронтенд ходит к нему по адресу из `runtime-config.json`.
+
+1. На VPS установите Node 24 или Docker.
+2. Через Docker:
+   `ash
+   git clone https://github.com/UNKNOWNGUYMUZ/rushin.git && cd rushin
+   cp .env.example .env   # впишите GIGACHAT_CLIENT_ID/SECRET, NODE_ENV=production, PORT
+   docker build -t rusin-api . && docker run -d --restart=always -p 3001:3001 --env-file .env rusin-api
 ```
-
-## Production на Windows
-
-Фронтенд собирается в `dist`, а production-сервер Express отдаёт файлы приложения и API на одном порту:
-
-```powershell
-npm run build
-$env:NODE_ENV="production"
-$env:PORT="3001"
-npm start
+3. Без Docker:
+   `ash
+   npm ci && npm run build && npm start
 ```
+4. Пробросьте порт наружу с HTTPS (nginx + Let's Encrypt, поддомен `api.ruseen.ru`).
+5. В репозитории отредактируйте `public/runtime-config.json`:
+```json
+   { "apiBaseUrl": "https://api.ruseen.ru" }
+```
+6. Добавьте `https://api.ruseen.ru` в переменную `CLIENT_ORIGIN` на сервере (CORS; `ruseen.ru` уже разрешён).
+7. Пересоберите фронтенд и опубликуйте на GitHub Pages.
 
-Или запустите `scripts/start-windows.ps1`.
-
-Domain: `ruseen.ru`. Для HTTPS нужен reverse proxy с сертификатом. Пример конфигурации nginx приведён в `scripts/nginx-windows.conf.example`. После получения SSL-сертификата проксируйте все запросы на `127.0.0.1:3001`.
+Данные SQLite хранятся в `data/` — при пересоздании контейнера смонтируйте эту папку томом.

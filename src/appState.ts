@@ -58,6 +58,28 @@ export type GeneratedRoute = {
     ticket: string | null
     excursion: string | null
   }
+  recommendations?: Array<{
+    level: 'info' | 'warning' | 'critical'
+    title: string
+    text: string
+  }>
+  transfers?: Array<{
+    ticketId: string
+    ticketTitle: string
+    transferMinutes: number
+    transferHub: string
+    routeToHub: string
+    whatToDo: string
+    places: string
+  }>
+  budget?: {
+    total: number
+    tickets: number | null
+    stays: number | null
+    attractions: number
+    food: number
+    note: string
+  }
 }
 
 export type AppState = {

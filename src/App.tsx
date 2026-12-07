@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -92,11 +92,10 @@ function Brand() {
 }
 
 function formatTripDate(value: string) {
-  return new Intl.DateTimeFormat('ru-RU', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(`${value}T00:00:00`))
+  const date = new Date(`${value}T00:00:00`)
+  const day = date.getDate()
+  const month = new Intl.DateTimeFormat('ru-RU', { month: 'short' }).format(date).replace('.', '')
+  return `${day} ${month}. ${date.getFullYear()}`
 }
 
 function formatTripRange(startDate: string, endDate: string) {
@@ -261,18 +260,17 @@ function HomePage({
   return (
     <main className="page home-page">
       <header className="home-header">
+        <span className="location-dot">
+          {vkUser?.photo200
+            ? <img src={vkUser.photo200} alt="" />
+            : <UserRound size={20} />}
+        </span>
         <button className="location" type="button" onClick={() => setCityOpen((open) => !open)} aria-expanded={cityOpen}>
-          <span className="location-dot">
-            {vkUser?.photo200
-              ? <img src={vkUser.photo200} alt="" />
-              : <UserRound size={16} />}
-          </span>
-          <span>
-            <small>Моё местоположение <ChevronDown size={13} /></small>
-            <b>{selectedCity}</b>
-          </span>
+          <small>Моё местоположение</small>
+          <b>{selectedCity}</b>
         </button>
-        <button className="icon-button" type="button" aria-label="Уведомления" onClick={() => setNotificationsOpen((open) => !open)}>
+        <ChevronDown className="location-arrow" size={15} aria-hidden="true" />
+        <button className="icon-button bell-button" type="button" aria-label="Уведомления" onClick={() => setNotificationsOpen((open) => !open)}>
           <Bell size={21} />
         </button>
       </header>
@@ -307,7 +305,8 @@ function HomePage({
         </div>
       )}
 
-      <h1 className="home-title">Выбери, с чего начнётся<br /><span>твой маршрут</span></h1>
+      <h1 className="home-title">Выбери с чего начнется <br /><span>твой маршрут</span></h1>
+
       <form
         className="search-row"
         onSubmit={async (event) => {
@@ -321,7 +320,7 @@ function HomePage({
           setSmartLoading(false)
         }}
       >
-        <Search size={21} />
+        <Search className="search-icon" size={19} aria-hidden="true" />
         <input
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
@@ -329,15 +328,17 @@ function HomePage({
           aria-label="Интеллектуальный поиск"
         />
         <button className="smart-search-submit" type="submit">
-          <b>{smartLoading ? '...' : <><Sparkles size={16} /> Русин AI</>}</b>
+          <b>{smartLoading ? '...' : 'Русин AI'}</b>
         </button>
       </form>
+
       {smartResult && (
         <div className="smart-search-result" role="status">
           <Sparkles size={17} />
           <p>{smartResult}</p>
         </div>
       )}
+
       <div className="chips">
         {['Все', 'Города', 'Событие', 'Достопримечательность'].map((category) => (
           <button
@@ -355,7 +356,7 @@ function HomePage({
         <button className="hero-open" type="button" aria-label="Составить маршрут: Санкт-Петербург" onClick={onStart} />
         <span className="glass-tag">Архитектура</span>
         <button
-          className={isPlaceFavorite('Санкт-Петербург') ? 'heart-float active' : 'heart-float'}
+          className="heart-float"
           type="button"
           aria-label={isPlaceFavorite('Санкт-Петербург') ? 'Убрать из избранного' : 'В избранное'}
           onClick={(event) => {
@@ -363,21 +364,21 @@ function HomePage({
             onToggleFavorite('place', 'Санкт-Петербург')
           }}
         >
-          <Heart size={18} fill={isPlaceFavorite('Санкт-Петербург') ? 'currentColor' : 'none'} />
+          <Heart size={14} fill={isPlaceFavorite('Санкт-Петербург') ? 'currentColor' : 'none'} />
         </button>
         <div className="hero-copy">
           <small>СЕВЕРНАЯ СТОЛИЦА РОССИИ</small>
           <strong><span>Санкт</span><i>-</i><span>Петербург</span></strong>
           <div className="hero-meta">
-            <span>Бюджет: 12 000 ₽</span>
-            <span><CalendarDays size={14} />3–5 дней</span>
+            <span className="hero-pill">Бюджет ~12.000₽</span>
+            <span className="hero-pill"><CalendarDays size={10} />3-5 дней</span>
           </div>
         </div>
       </article>
 
       <div className="section-heading">
         <h2>Рекомендации Русин</h2>
-        <button type="button" onClick={() => setActiveCategory('Все')}>Все <ArrowRight size={15} /></button>
+        <button type="button" onClick={() => setActiveCategory('Все')}>Всё <ArrowRight size={12} /></button>
       </div>
       <div className="recommendations">
         {recommendations.map((item) => (
@@ -385,12 +386,12 @@ function HomePage({
             <button className="recommendation-open" type="button" aria-label={`Составить маршрут: ${item.title}`} onClick={onStart} />
             <span className="glass-tag">{item.category}</span>
             <button
-              className={isPlaceFavorite(item.title) ? 'recommend-heart active' : 'recommend-heart'}
+              className="recommend-heart"
               type="button"
               aria-label={isPlaceFavorite(item.title) ? `Убрать ${item.title} из избранного` : `Добавить ${item.title} в избранное`}
               onClick={() => onToggleFavorite('place', item.title)}
             >
-              <Heart size={18} fill={isPlaceFavorite(item.title) ? 'currentColor' : 'none'} />
+              <Heart size={12} fill={isPlaceFavorite(item.title) ? 'currentColor' : 'none'} />
             </button>
             <div><strong>{item.title}</strong><small>{item.description}</small></div>
           </article>
@@ -419,16 +420,19 @@ function Wizard({
   onPreferencesChange,
   onDone,
   onBack,
-  onNavigate,
 }: {
   preferences: TripPreferences
   onPreferencesChange: (update: (current: TripPreferences) => TripPreferences) => void
   onDone: () => void
   onBack: () => void
-  onNavigate: (screen: Screen) => void
 }) {
   const [step, setStep] = useState(1)
   const [cityOpen, setCityOpen] = useState(false)
+  const swipeTrackRef = useRef<HTMLButtonElement | null>(null)
+  const swipeStartRef = useRef(0)
+  const swipeFiredRef = useRef(false)
+  const [swipeX, setSwipeX] = useState(0)
+  const [swiping, setSwiping] = useState(false)
   const cities = ['Москва', 'Санкт-Петербург', 'Казань', 'Сочи', 'Владивосток', 'Калининград']
   const {
     city,
@@ -472,6 +476,47 @@ function Wizard({
 
   const next = () => (step === 6 ? onDone() : setStep(step + 1))
   const previous = () => (step === 1 ? onBack() : setStep(step - 1))
+
+  const swipeMax = () => {
+    const track = swipeTrackRef.current
+    if (!track) return 1
+    return Math.max(1, track.clientWidth - 44 - 14)
+  }
+
+  const handleSwipeStart = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (step !== 6) return
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {
+      // синтетические события и старые браузеры могут не поддерживать захват
+    }
+    swipeStartRef.current = event.clientX - swipeX
+    swipeFiredRef.current = false
+    setSwiping(true)
+  }
+
+  const handleSwipeMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (step !== 6 || !swiping) return
+    const max = swipeMax()
+    const nextX = Math.min(max, Math.max(0, event.clientX - swipeStartRef.current))
+    setSwipeX(nextX)
+    if (nextX >= max * 0.92 && !swipeFiredRef.current) {
+      swipeFiredRef.current = true
+      void vkHaptic('medium')
+      setTimeout(() => {
+        setSwipeX(0)
+        setSwiping(false)
+        onDone()
+      }, 260)
+    }
+  }
+
+  const handleSwipeEnd = () => {
+    if (step !== 6) return
+    setSwiping(false)
+    setSwipeX(0)
+  }
+
   const budgetProgress = ((dailyBudget - 1000) / 9000) * 100
   const paceSummary =
     pace === 'Не спеша'
@@ -482,18 +527,21 @@ function Wizard({
 
   return (
     <main className="page wizard-page">
-      <header className="wizard-header">
-        <button className="icon-button" type="button" onClick={previous} aria-label="Назад"><ArrowLeft size={22} /></button>
-        <Brand />
-        <span>{step} из 6</span>
-      </header>
-      <div className="progress">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <i key={index} className={index < step ? 'filled' : ''} />
-        ))}
+      <div className="wizard-top">
+        <header className="wizard-header">
+          <button className="wizard-back" type="button" onClick={previous} aria-label="Назад"><ArrowLeft size={20} /></button>
+          <Brand />
+          <span className="wizard-step-count">{step} из 6</span>
+        </header>
+        <div className="progress">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <i key={index} className={index < step ? 'filled' : ''} />
+          ))}
+        </div>
       </div>
 
-      <h1 className={step === 3 ? 'wizard-title interest-title' : 'wizard-title'}>
+      <div className="wizard-heading">
+        <h1 className={step === 3 ? 'wizard-title interest-title' : 'wizard-title'}>
         {step === 1 ? (
           <>
             <span>Куда и когда</span><br />
@@ -525,65 +573,73 @@ function Wizard({
             <span>начинается здесь</span>
           </>
         ) : stepTitles[step]}
-      </h1>
+        </h1>
+        {step === 1 && <p className="subtitle">Начнём с города и дат — остальное подберём под вас.</p>}
+        {step === 2 && <p className="subtitle subtitle-lg">Подберём места и впечатления, которые понравятся всей компании.</p>}
+        {step === 4 && <p className="subtitle subtitle-lg">Оставим время на спонтанные открытия и удобные перерывы.</p>}
+        {step === 5 && <p className="subtitle subtitle-lg">Задайте бюджет и добавьте пожелания — ИИ учтёт их при подборе мест.</p>}
+        {step === 6 && <p className="subtitle subtitle-lg">Проверьте ответы. Нажмите на карандаш, если хотите что-то изменить.</p>}
+      </div>
 
       {step === 1 && (
-        <div className="wizard-content">
-          <p className="subtitle">Начнём с города и дат — остальное подберём под вас.</p>
-          <label className="field-label">Город</label>
-          <button className="select-field" type="button" aria-expanded={cityOpen} onClick={() => setCityOpen((open) => !open)}>
-            <Search size={19} /><span>{city}</span><ChevronDown size={18} />
-          </button>
-          {cityOpen && (
-            <div className="wizard-city-picker" role="dialog" aria-label="Список городов">
-              {cities.map((cityName) => (
-                <button
-                  key={cityName}
-                  type="button"
-                  className={city === cityName ? 'active' : ''}
-                  onClick={() => {
-                    updatePreference('city', cityName)
-                    setCityOpen(false)
-                  }}
-                >
-                  <MapPin size={16} />
-                  <span>{cityName}</span>
-                  {city === cityName && <Check size={15} />}
-                </button>
-              ))}
+        <div className="wizard-content step-city-dates">
+          <div className="field-group">
+            <label className="field-label">Город</label>
+            <button className="select-field" type="button" aria-expanded={cityOpen} onClick={() => setCityOpen((open) => !open)}>
+              <Search size={22} /><span>{city}</span><ChevronDown size={18} />
+            </button>
+            {cityOpen && (
+              <div className="wizard-city-picker" role="dialog" aria-label="Список городов">
+                {cities.map((cityName) => (
+                  <button
+                    key={cityName}
+                    type="button"
+                    className={city === cityName ? 'active' : ''}
+                    onClick={() => {
+                      updatePreference('city', cityName)
+                      setCityOpen(false)
+                    }}
+                  >
+                    <MapPin size={16} />
+                    <span>{cityName}</span>
+                    {city === cityName && <Check size={15} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="field-group">
+            <label className="field-label">Даты поездки</label>
+            <div className="date-grid">
+              <label>
+                <span>Туда</span>
+                <strong>{formatTripDate(startDate)}</strong>
+                <input
+                  type="date"
+                  value={startDate}
+                  max={endDate}
+                  onChange={(event) => updatePreference('startDate', event.target.value)}
+                  aria-label="Дата начала поездки"
+                />
+              </label>
+              <label>
+                <span>Обратно</span>
+                <strong>{formatTripDate(endDate)}</strong>
+                <input
+                  type="date"
+                  value={endDate}
+                  min={startDate}
+                  onChange={(event) => updatePreference('endDate', event.target.value)}
+                  aria-label="Дата окончания поездки"
+                />
+              </label>
             </div>
-          )}
-          <label className="field-label">Даты поездки</label>
-          <div className="date-grid">
-            <label>
-              <span>Туда</span>
-              <strong>{formatTripDate(startDate)}</strong>
-              <input
-                type="date"
-                value={startDate}
-                max={endDate}
-                onChange={(event) => updatePreference('startDate', event.target.value)}
-                aria-label="Дата начала поездки"
-              />
-            </label>
-            <label>
-              <span>Обратно</span>
-              <strong>{formatTripDate(endDate)}</strong>
-              <input
-                type="date"
-                value={endDate}
-                min={startDate}
-                onChange={(event) => updatePreference('endDate', event.target.value)}
-                aria-label="Дата окончания поездки"
-              />
-            </label>
           </div>
         </div>
       )}
 
       {step === 2 && (
         <div className="wizard-content company-step">
-          <p className="subtitle">Подберём места и впечатления, которые понравятся всей компании.</p>
           <div className="trip-types">
             {[
               { name: 'Один', icon: UserRound },
@@ -595,27 +651,32 @@ function Wizard({
               const isSelected = groupType === item.name
               return (
                 <button key={item.name} className={isSelected ? 'trip-type selected' : 'trip-type'} type="button" onClick={() => updatePreference('groupType', item.name)}>
-                  <Icon size={21} /><span>{item.name}</span>
-                  {isSelected && <i className="trip-check"><Check size={11} /></i>}
+                  <span className="trip-type-icon"><Icon size={22} /></span>
+                  <span className="trip-type-label">{item.name}</span>
+                  {isSelected && <span className="trip-check"><Check size={13} /></span>}
                 </button>
               )
             })}
           </div>
-          <h3>Компания</h3>
-          <div className="counter-row">
-            <span><strong>Взрослые</strong><small>От 18 лет</small></span>
-            <div>
-              <button type="button" onClick={() => onPreferencesChange((current) => ({ ...current, adults: Math.max(1, current.adults - 1) }))}><Minus size={16} /></button>
-              <b>{adults}</b>
-              <button className="blue" type="button" onClick={() => onPreferencesChange((current) => ({ ...current, adults: current.adults + 1 }))}><Plus size={16} /></button>
-            </div>
-          </div>
-          <div className="counter-row">
-            <span><strong>Дети</strong><small>До 18 лет</small></span>
-            <div>
-              <button type="button" onClick={() => onPreferencesChange((current) => ({ ...current, children: Math.max(0, current.children - 1) }))}><Minus size={16} /></button>
-              <b>{children}</b>
-              <button className="blue" type="button" onClick={() => onPreferencesChange((current) => ({ ...current, children: current.children + 1 }))}><Plus size={16} /></button>
+          <div className="company-block">
+            <h3>Компания</h3>
+            <div className="company-counters">
+              <div className="counter-row">
+                <span><strong>Взрослые</strong><small>От 18 лет</small></span>
+                <div>
+                  <button type="button" aria-label="Меньше взрослых" onClick={() => onPreferencesChange((current) => ({ ...current, adults: Math.max(1, current.adults - 1) }))}><Minus size={16} /></button>
+                  <b>{adults}</b>
+                  <button className="blue" type="button" aria-label="Больше взрослых" onClick={() => onPreferencesChange((current) => ({ ...current, adults: current.adults + 1 }))}><Plus size={16} /></button>
+                </div>
+              </div>
+              <div className="counter-row">
+                <span><strong>Дети</strong><small>До 18 лет</small></span>
+                <div>
+                  <button type="button" aria-label="Меньше детей" onClick={() => onPreferencesChange((current) => ({ ...current, children: Math.max(0, current.children - 1) }))}><Minus size={16} /></button>
+                  <b>{children}</b>
+                  <button className="blue" type="button" aria-label="Больше детей" onClick={() => onPreferencesChange((current) => ({ ...current, children: current.children + 1 }))}><Plus size={16} /></button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -642,50 +703,54 @@ function Wizard({
 
       {step === 4 && (
         <div className="wizard-content movement-step">
-          <p className="subtitle">Оставим время на спонтанные открытия и удобные перерывы.</p>
-          {[
-            { name: 'Не спеша', note: '2–3 места в день, больше отдыха', icon: Moon },
-            { name: 'Сбалансированно', note: '4–5 мест в день, без гонки', icon: Compass },
-            { name: 'Увидеть максимум', note: '6 и больше мест в день', icon: Sparkles },
-          ].map((item) => {
-            const Icon = item.icon
-            return (
-              <button key={item.name} type="button" className={pace === item.name ? 'pace-option selected' : 'pace-option'} onClick={() => updatePreference('pace', item.name)}>
-                <Icon size={21} />
-                <span><strong>{item.name}</strong><small>{item.note}</small></span>
-                <i>{pace === item.name ? <Check size={14} /> : null}</i>
-              </button>
-            )
-          })}
-          <h3>Как передвигаться?</h3>
-          <div className="transport-row">
+          <div className="pace-list">
             {[
-              { name: 'Пешком', icon: Footprints },
-              { name: 'Метро', icon: TrainFront },
-              { name: 'Такси', icon: CarFront },
-              { name: 'Велосипед', icon: Bike },
+              { name: 'Не спеша', note: '2–3 места в день, больше отдыха', icon: Moon },
+              { name: 'Сбалансированно', note: '4–5 мест в день, без гонки', icon: Footprints },
+              { name: 'Увидеть максимум', note: '6 и больше мест в день', icon: Compass },
             ].map((item) => {
               const Icon = item.icon
-              const isSelected = transportModes.includes(item.name)
+              const isSelected = pace === item.name
               return (
-                <button
-                  key={item.name}
-                  type="button"
-                  className={isSelected ? 'selected' : ''}
-                  onClick={() => onPreferencesChange((current) => ({
-                    ...current,
-                    transportModes: current.transportModes.includes(item.name)
-                      ? current.transportModes.filter((mode) => mode !== item.name)
-                      : [...current.transportModes, item.name],
-                  }))}
-                >
-                  <Icon size={17} />{item.name}
+                <button key={item.name} type="button" className={isSelected ? 'pace-option selected' : 'pace-option'} onClick={() => updatePreference('pace', item.name)}>
+                  <span className="pace-icon"><Icon size={23} /></span>
+                  <span className="pace-copy"><strong>{item.name}</strong><small>{item.note}</small></span>
+                  <span className="pace-radio">{isSelected && <Check size={13} />}</span>
                 </button>
               )
             })}
           </div>
+          <div className="transport-block">
+            <h3>Как передвигаться?</h3>
+            <div className="transport-row">
+              {[
+                { name: 'Пешком', icon: Footprints },
+                { name: 'Метро', icon: TrainFront },
+                { name: 'Такси', icon: CarFront },
+                { name: 'Велосипед', icon: Bike },
+              ].map((item) => {
+                const Icon = item.icon
+                const isSelected = transportModes.includes(item.name)
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    className={isSelected ? 'selected' : ''}
+                    onClick={() => onPreferencesChange((current) => ({
+                      ...current,
+                      transportModes: current.transportModes.includes(item.name)
+                        ? current.transportModes.filter((mode) => mode !== item.name)
+                        : [...current.transportModes, item.name],
+                    }))}
+                  >
+                    <Icon size={18} />{item.name}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
           <label className="distance-field">
-            <Footprints size={21} />
+            <Footprints size={20} />
             <span>
               <strong>До {walkingDistance} км пешком в день</strong>
               <small>Дальние расстояния — на метро</small>
@@ -702,22 +767,25 @@ function Wizard({
 
       {step === 5 && (
         <div className="wizard-content budget-step">
-          <p className="subtitle">Задайте бюджет и добавьте пожелания — ИИ учтёт их при подборе мест.</p>
           <div className="budget-card">
             <div className="budget-amount">
               <strong>{dailyBudget.toLocaleString('ru-RU')} ₽</strong>
               <small>на человека / день</small>
             </div>
-            <input
-              type="range"
-              min="1000"
-              max="10000"
-              step="500"
-              value={dailyBudget}
-              onChange={(event) => updatePreference('dailyBudget', Number(event.target.value))}
-              style={{ '--budget-progress': `${budgetProgress}%` } as CSSProperties}
-              aria-label="Бюджет на человека в день"
-            />
+            <div className="budget-slider">
+              <div className="budget-track" />
+              <div className="budget-fill" style={{ width: `${budgetProgress}%` }} />
+              <div className="budget-thumb" style={{ left: `calc(${budgetProgress}% - 10px)` }} />
+              <input
+                type="range"
+                min="1000"
+                max="10000"
+                step="500"
+                value={dailyBudget}
+                onChange={(event) => updatePreference('dailyBudget', Number(event.target.value))}
+                aria-label="Бюджет на человека в день"
+              />
+            </div>
             <div className="budget-limits"><span>1 000 ₽</span><span>10 000 ₽+</span></div>
             <p>Еда, билеты и транспорт. Без жилья и дороги до города.</p>
           </div>
@@ -729,6 +797,7 @@ function Wizard({
                 maxLength={300}
                 value={wishes}
                 onChange={(event) => updatePreference('wishes', event.target.value)}
+                placeholder="Хотим в Эрмитаж. Начинать день не раньше 10:00."
               />
               <span>{wishes.length} / 300</span>
             </div>
@@ -750,9 +819,8 @@ function Wizard({
 
       {step === 6 && (
         <div className="wizard-content summary">
-          <p className="subtitle">Проверьте ответы. Нажмите на карандаш, если хотите что-то изменить.</p>
           <div className="summary-card">
-            <div className="summary-city">
+            <div className="summary-head">
               <strong>{city}</strong>
               <span>{formatTripRange(startDate, endDate)} · {formatDayCount(getTripDayCount(startDate, endDate))}</span>
             </div>
@@ -777,45 +845,53 @@ function Wizard({
               },
               {
                 title: 'Пожелания и ограничения',
-                value: wishes,
+                value: wishes || 'Без ограничений',
                 note: accessibility,
                 step: 5,
               },
             ].map(({ title, value, note, step: editStep }) => (
-              <button key={title} type="button" onClick={() => setStep(editStep)}>
+              <button key={title} type="button" className="summary-row" onClick={() => setStep(editStep)}>
                 <span>
                   <strong>{title}</strong>
                   <small>{value}</small>
                   {note && <em>{note}</em>}
                 </span>
-                <Pencil size={17} />
+                <i className="summary-pencil"><Pencil size={16} /></i>
               </button>
             ))}
           </div>
         </div>
       )}
 
-      <div className="wizard-footer">
-        <button className="primary" type="button" onClick={next}>{step === 6 ? 'Сгенерировать маршрут' : 'Продолжить'}</button>
-        <small>{step === 6 ? 'ИИ учтёт ваши ответы и соберёт план по дням' : 'Ответы можно изменить перед генерацией'}</small>
+      <div className={step === 6 ? 'wizard-footer generate-footer' : 'wizard-footer'}>
+        {step === 6 ? (
+          <button
+            ref={swipeTrackRef}
+            className={['generate-button', swiping ? 'swiping' : '', swipeX >= swipeMax() * 0.9 ? 'complete' : ''].filter(Boolean).join(' ')}
+            type="button"
+            onClick={next}
+            onPointerDown={handleSwipeStart}
+            onPointerMove={handleSwipeMove}
+            onPointerUp={handleSwipeEnd}
+            onPointerCancel={handleSwipeEnd}
+            aria-label="Сгенерировать маршрут. Свайп вправо или нажатие"
+          >
+            <span
+              className="generate-fill"
+              style={swipeX >= swipeMax() * 0.9
+                ? { left: 0, top: 0, height: '100%', width: '100%' }
+                : { width: `${44 + swipeX}px` }}
+              aria-hidden="true"
+            >
+              <span className="generate-icon"><ArrowRight size={30} /></span>
+            </span>
+            <b className="generate-label" style={{ color: swipeX >= 35 ? '#fff' : '#192534' }}>Сгенерировать маршрут</b>
+          </button>
+        ) : (
+          <button className="primary" type="button" onClick={next}>Продолжить</button>
+        )}
+        <small>{step === 6 ? 'Свайп вправо или нажмите · ИИ соберёт план по дням' : 'Ответы можно изменить перед генерацией'}</small>
       </div>
-      <nav className="bottom-nav" aria-label="Основная навигация">
-        <button className="nav-item" onClick={() => onNavigate('home')} type="button">
-          <Home size={19} strokeWidth={2} /><span>Главная</span>
-        </button>
-        <button className="nav-item active" type="button">
-          <ClipboardList size={19} strokeWidth={2} /><span>Планер</span>
-        </button>
-        <button className="nav-item" onClick={() => onNavigate('routes')} type="button">
-          <Map size={19} strokeWidth={2} /><span>Маршруты</span>
-        </button>
-        <button className="nav-item" onClick={() => onNavigate('favorites')} type="button">
-          <Heart size={19} strokeWidth={2} /><span>Избранное</span>
-        </button>
-        <button className="nav-item" onClick={() => onNavigate('profile')} type="button">
-          <UserRound size={19} strokeWidth={2} /><span>Профиль</span>
-        </button>
-      </nav>
     </main>
   )
 }
@@ -1888,7 +1964,6 @@ function App() {
           }))}
           onDone={() => setScreen('offers')}
           onBack={() => setScreen('home')}
-          onNavigate={setScreen}
         />
       )}
       {screen === 'offers' && (
