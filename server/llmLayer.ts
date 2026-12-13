@@ -434,38 +434,65 @@ function extractJson(text: string): GeneratedItinerary | null {
 }
 
 export async function callGigachatLlm(prompt: string): Promise<GeneratedItinerary | null> {
-  const token = await getGigachatToken()
+  let token = await getGigachatToken()
   if (!token) return null
 
-  const response = await gigachatRequest(GIGACHAT_API_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({
-      model: process.env.GIGACHAT_MODEL || 'GigaChat',
-      temperature: 0.35,
-      max_tokens: 3000,
-      messages: [
-        { role: 'system', content: 'РўС‹ СЃРѕР·РґР°С‘С€СЊ РїСЂР°РєС‚РёС‡РЅС‹Р№ РјР°СЂС€СЂСѓС‚ РїРѕ Р РѕСЃСЃРёРё Рё РІС‹РІРѕРґРёС€СЊ С‚РѕР»СЊРєРѕ JSON.' },
-        { role: 'user', content: prompt },
-      ],
-    }),
-  })
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const strict = attempt > 1
+    const system = strict
+      ? 'Верни ТОЛЬКО валидный JSON без пояснений и без markdown. Никакого текста до или после JSON.'
+      : 'Ты создаёшь практичный маршрут по России и выводишь только JSON.'
 
-  if (!response.ok) {
-    console.error('GigaChat LLM failed', response.status, await response.text())
-    if (response.status === 401) gigachatToken = null
-    return null
+    let response
+    try {
+      response = await gigachatRequest(GIGACHAT_API_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          model: process.env.GIGACHAT_MODEL || 'GigaChat',
+          temperature: strict ? 0.1 : 0.3,
+          max_tokens: 4000,
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: prompt },
+          ],
+        }),
+      })
+    } catch (error) {
+      console.error('GigaChat request error', attempt, error)
+      continue
+    }
+
+    if (!response.ok) {
+      const body = await response.text()
+      console.error('GigaChat LLM failed', attempt, response.status, body.slice(0, 300))
+      if (response.status === 401) {
+        gigachatToken = null
+        const fresh = await getGigachatToken()
+        if (fresh) token = fresh
+      }
+      continue
+    }
+
+    const data = await response.json() as {
+      choices?: Array<{ message?: { content?: string }; finish_reason?: string }>
+    }
+    const choice = data.choices?.[0]
+    const text = choice?.message?.content
+    if (!text) {
+      console.error('GigaChat empty content', attempt, choice?.finish_reason)
+      continue
+    }
+
+    const parsed = extractJson(text)
+    if (parsed) return parsed
+
+    console.error('GigaChat invalid JSON', attempt, choice?.finish_reason, text.length, JSON.stringify(text.slice(0, 200)))
   }
 
-  const data = await response.json() as {
-    choices?: Array<{ message?: { content?: string } }>
-  }
-  const text = data.choices?.[0]?.message?.content
-  if (!text) return null
-
-  return extractJson(text)
+  return null
 }
