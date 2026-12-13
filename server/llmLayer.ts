@@ -28,6 +28,7 @@ async function gigachatRequest(url: string, init: { method: string; headers: Rec
         path: target.pathname + target.search,
         method: init.method,
         headers: init.headers,
+        family: 4,
         ...(ca ? { ca } : {}),
       },
       (response) => {
