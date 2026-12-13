@@ -66,7 +66,21 @@ nginx -t
 systemctl reload nginx
 
 log "Проверка через nginx"
-curl -fsS -H "Host: $DOMAIN" http://127.0.0.1/api/health; echo
+nginx_ok=0
+for _ in $(seq 1 15); do
+  if curl -fsS -H "Host: $DOMAIN" http://127.0.0.1/api/health >/dev/null 2>&1; then
+    nginx_ok=1
+    break
+  fi
+  sleep 2
+done
+if [ "$nginx_ok" != "1" ]; then
+  echo "nginx не проксирует API. Диагностика:"
+  ls -l /etc/nginx/sites-enabled/ || true
+  nginx -T 2>/dev/null | grep -n "server_name\|proxy_pass" | head -20 || true
+  die "проверьте конфиг nginx"
+fi
+curl -sS -H "Host: $DOMAIN" http://127.0.0.1/api/health; echo
 
 if [ -d "/etc/letsencrypt/live/$DOMAIN" ]; then
   log "Сертификат уже есть"
