@@ -1,8 +1,6 @@
 import type { AppState, FavoriteItem, GeneratedRoute, SavedTrip, TripPreferences } from './appState'
 
-export const apiBaseUrl =
-  import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.PROD ? '' : 'http://127.0.0.1:3001')
+export const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || ''
 
 let runtimeApiBaseUrl: string | null = null
 

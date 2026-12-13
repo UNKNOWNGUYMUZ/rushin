@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+﻿import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/geologica/300.css'
 import '@fontsource/montserrat/400.css'
@@ -20,16 +20,21 @@ if (vkAppId) {
   document.head.appendChild(appIdMeta)
 }
 
-void loadRuntimeConfig()
-
 void initVkBridge().then((ready) => {
   if (ready) {
     subscribeToVkInsets(setVkInsets)
   }
 })
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+async function bootstrap() {
+  await loadRuntimeConfig()
+
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
+
+void bootstrap()
+
