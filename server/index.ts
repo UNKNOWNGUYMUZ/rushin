@@ -717,7 +717,9 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: 'Внутренняя ошибка сервера' })
 })
 
-app.listen(port, '127.0.0.1', () => {
-  console.log(`Rusин API listening on http://127.0.0.1:${port}`)
+const host = process.env.HOST || '0.0.0.0'
+
+app.listen(port, host, () => {
+  console.log(`Rusin API listening on http://${host}:${port}`)
   console.log(`SQLite database: ${databasePath}`)
 })
