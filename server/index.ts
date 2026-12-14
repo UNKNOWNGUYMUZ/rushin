@@ -628,14 +628,14 @@ function loadHistory(): HistoryTrip[] {
   return history
 }
 
-app.post('/api/offers', (req, res) => {
+app.post('/api/offers', async (req, res) => {
   const preferences = (req.body as { preferences?: TripPreferencesInput } | undefined)?.preferences
   if (!preferences) {
     badRequest(res, 'Нужны параметры поездки')
     return
   }
 
-  const context = collectContext(preferences)
+  const context = await collectContext(preferences)
   const ml = runMl(context, preferences, loadHistory())
 
   res.json({
@@ -663,7 +663,7 @@ app.post('/api/ai/generate', async (req, res) => {
     return
   }
 
-  const context = collectContext(preferences)
+  const context = await collectContext(preferences)
   const ml = runMl(context, preferences, loadHistory())
   const risks = buildRiskNotes(context, preferences)
   const transfers = buildTransferInfo(ml.tickets)

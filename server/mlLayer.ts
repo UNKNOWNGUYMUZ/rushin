@@ -157,6 +157,7 @@ export function rankAttractions(
     if (accessibility !== 'Без ограничений') {
       if (attraction.accessibility === 'full') score += 10
       else if (attraction.accessibility === 'partial') score += 3
+      else if (attraction.accessibility === 'unknown') score += 0
       else score -= 15
     }
 

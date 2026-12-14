@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { enrichContext } from './providers/index.js'
 
 export type TripPreferencesInput = {
   city?: unknown
@@ -29,7 +30,10 @@ export type Attraction = {
   lng: number
   durationMin: number
   indoor: boolean
-  accessibility: 'full' | 'partial' | 'none'
+  accessibility: 'full' | 'partial' | 'none' | 'unknown'
+  provider?: 'static' | 'wikidata' | 'osm'
+  sourceUrl?: string
+  fetchedAt?: string
 }
 
 export type UgcSignal = {
@@ -54,6 +58,9 @@ export type CityEvent = {
   category: string
   startDate: string
   endDate: string
+  provider?: 'static' | 'culture'
+  sourceUrl?: string
+  fetchedAt?: string
 }
 
 export type TransportOffer = {
@@ -97,6 +104,7 @@ export type DataContext = {
   tickets: TransportOffer[]
   stays: StayOffer[]
   unavailable: string[]
+  sources?: Record<string, string>
 }
 
 type UGC = UgcSignal
@@ -308,16 +316,19 @@ function partnerStays(city: string): StayOffer[] {
   ]
 }
 
-export function collectContext(preferences: TripPreferencesInput): DataContext {
+export async function collectContext(preferences: TripPreferencesInput): Promise<DataContext> {
   const city = String(preferences.city || 'Санкт-Петербург')
   const origin = String((preferences as { origin?: unknown }).origin || 'Москва')
   const { startDate, endDate, days, start } = travelingDates(preferences)
   const month = seasonMonth(start)
   const unavailable: string[] = []
 
-  const catalog = CITY_CATALOG[city] ?? CITY_CATALOG['Санкт-Петербург']
-  const attractions = catalog.filter((item) => isAttractionInSeason(item, month))
-  if (catalog.length !== attractions.length) {
+  const catalog = CITY_CATALOG[city]
+  const baseCatalog = catalog ?? []
+  const attractions = baseCatalog.filter((item) => isAttractionInSeason(item, month))
+  if (!catalog) {
+    unavailable.push('для этого города нет проверенного каталога мест')
+  } else if (baseCatalog.length !== attractions.length) {
     unavailable.push('часть сезонных объектов закрыта в выбранный период')
   }
 
@@ -325,10 +336,24 @@ export function collectContext(preferences: TripPreferencesInput): DataContext {
   if (!ugc.length) unavailable.push('нет UGC-данных по городу — рейтинги недоступны')
 
   const weather = buildWeather(startDate, days, month)
-  const events = EVENT_CATALOG.filter((event) =>
+
+  const enrichment = await enrichContext(city, startDate, endDate)
+  unavailable.push(...enrichment.notes)
+
+  const staticEvents = EVENT_CATALOG.filter((event) =>
     event.city === city && event.startDate <= endDate && event.endDate >= startDate,
   )
+  const events = enrichment.events.length ? enrichment.events : staticEvents
   if (!events.length) unavailable.push('календарь событий на выбранные даты пуст')
+
+  const mergedAttractions = [...attractions]
+  const seen = new Set(mergedAttractions.map((item) => item.title.toLowerCase()))
+  for (const place of enrichment.places) {
+    const key = place.title.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    mergedAttractions.push(place)
+  }
 
   const tickets = partnerTickets(city, origin)
   const stays = partnerStays(city)
@@ -345,13 +370,14 @@ export function collectContext(preferences: TripPreferencesInput): DataContext {
     startDate,
     endDate,
     days,
-    attractions,
+    attractions: mergedAttractions,
     ugc,
     weather,
     events,
     tickets,
     stays,
     unavailable,
+    sources: enrichment.sources,
   }
 }
 
