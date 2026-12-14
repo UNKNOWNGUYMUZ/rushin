@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -57,6 +57,8 @@ import {
   savePreferences,
   createTrip,
   generateItinerary,
+  fetchOffers,
+  type OffersPayload,
   getPartners,
   getPartnerSearchUrl,
   trackPartnerClick,
@@ -80,12 +82,6 @@ const city =
   'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/100_2066_Eastern_Bosphorus_bridge_and_Russky_Island%2C_Vladivostok_%2822203434566%29.jpg/960px-100_2066_Eastern_Bosphorus_bridge_and_Russky_Island_%2822203434566%29.jpg'
 const nature =
   'https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Panorama_of_Lake_Baikal_%28Unsplash%29.jpg/960px-Panorama_of_Lake_Baikal_%28Unsplash%29.jpg'
-const hotel =
-  'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=900&q=85'
-const hotel2 =
-  'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=900&q=85'
-const hotel3 =
-  'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=900&q=85'
 
 function Brand() {
   return <span className="brand"><span>ИИ</span><i>-</i><span>маршрут</span></span>
@@ -150,22 +146,6 @@ function formatRubles(amount: number) {
   return `${new Intl.NumberFormat('ru-RU').format(amount)} ₽`
 }
 
-function priceForGroup(price: string, guests: number) {
-  return formatRubles(amountForGroup(price, guests))
-}
-
-function amountForStay(price: string, guests: number, nights: number) {
-  return Math.round(amountForGroup(price, guests) * nights / 3)
-}
-
-function priceForStay(price: string, guests: number, nights: number) {
-  return formatRubles(amountForStay(price, guests, nights))
-}
-
-function amountForGroup(price: string, guests: number) {
-  const amount = Number(price.replace(/[^\d]/g, ''))
-  return Math.round(amount * guests / 2)
-}
 
 function formatGuestCount(adults: number, children: number) {
   const people = adults + children
@@ -896,44 +876,68 @@ function Wizard({
   )
 }
 
-const hotels = [
-  { title: 'Отель «На Мойке»', text: 'Мойка, центр · 15 мин до Эрмитажа', meta: 'Стандарт · двуспальная кровать · 2 взрослых', price: '24 000 ₽', unit: 'на двоих · за 3 ночи', image: hotel },
-  { title: 'Отель «У Невского»', text: 'Литейный проспект · 8 мин до метро', meta: 'Комфорт · две кровати · 2 взрослых', price: '19 500 ₽', unit: 'на двоих · за 3 ночи', image: hotel2 },
-  { title: 'Бутик-отель «Остров»', text: 'Васильевский остров · 10 мин до метро', meta: 'Улучшенный · двуспальная кровать · 2 взрослых', price: '28 500 ₽', unit: 'на двоих · за 3 ночи', image: hotel3 },
-]
+type HotelCard = {
+  title: string
+  text: string
+  meta: string
+  price: string | null
+  unit: string
+  amount: number | null
+}
 
-const tickets = [
-  {
-    title: '016А · сидячий',
-    price: '16 000 ₽',
-    legs: [
-      { departure: '10:30', departureDate: '12 июня', departureStation: 'Ленинградский', arrival: '15:00', arrivalDate: '12 июня', arrivalStation: 'Московский', duration: '4 ч 30 мин' },
-      { departure: '18:00', departureDate: '15 июня', departureStation: 'Московский', arrival: '22:30', arrivalDate: '15 июня', arrivalStation: 'Ленинградский', duration: '4 ч 30 мин' },
-    ],
-  },
-  {
-    title: 'Сапсан · эконом',
-    price: '20 000 ₽',
-    legs: [
-      { departure: '10:00', departureDate: '12 июня', departureStation: 'Ленинградский', arrival: '14:00', arrivalDate: '12 июня', arrivalStation: 'Московский', duration: '4 ч 00 мин' },
-      { departure: '19:00', departureDate: '15 июня', departureStation: 'Московский', arrival: '23:00', arrivalDate: '15 июня', arrivalStation: 'Ленинградский', duration: '4 ч 00 мин' },
-    ],
-  },
-  {
-    title: 'Аэрофлот · эконом',
-    price: '28 000 ₽',
-    legs: [
-      { departure: '11:00', departureDate: '12 июня', departureStation: 'Шереметьево', arrival: '12:30', arrivalDate: '12 июня', arrivalStation: 'Пулково', duration: '1 ч 30 мин' },
-      { departure: '20:00', departureDate: '15 июня', departureStation: 'Пулково', arrival: '21:30', arrivalDate: '15 июня', arrivalStation: 'Шереметьево', duration: '1 ч 30 мин' },
-    ],
-  },
-]
+type TicketLeg = {
+  departure: string
+  departureDate: string
+  departureStation: string
+  arrival: string
+  arrivalDate: string
+  arrivalStation: string
+  duration: string
+}
 
-const excursions = [
-  { title: 'Дворы и модерн Петроградской', description: 'Мини-группа · пешком 2 км · гид', date: '14 июня', start: '11:00', end: '13:00', duration: '2 ч 00 мин', price: '4 000 ₽' },
-  { title: 'Русский музей: главное', description: 'Мини-группа · билет и гид включены', date: '13 июня', start: '15:30', end: '17:00', duration: '1 ч 30 мин', price: '5 000 ₽' },
-  { title: 'Вкус Петербурга', description: 'Гастропрогулка · 1,5 км · дегустации', date: '14 июня', start: '16:00', end: '18:00', duration: '2 ч 00 мин', price: '4 800 ₽' },
-]
+type TicketCard = {
+  title: string
+  price: string | null
+  amount: number | null
+  legs: TicketLeg[]
+}
+
+type OfferCards = { hotels: HotelCard[]; tickets: TicketCard[] }
+
+function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferences): OfferCards {
+  const nights = Math.max(1, getTripDayCount(preferences.startDate, preferences.endDate) - 1)
+  const guests = Math.max(1, preferences.adults + preferences.children)
+  const hotels: HotelCard[] = (offers?.stays ?? []).slice(0, 3).map((stay) => {
+    const areaLabel = stay.area === 'center' ? 'Центр' : stay.area === 'suburb' ? 'Пригород' : 'За городом'
+    const amount = stay.pricePerNight === null ? null : stay.pricePerNight * nights
+    return {
+      title: stay.title,
+      text: `${areaLabel} · ${stay.distanceToCenterKm} км до центра`,
+      meta: `${stay.stars ? `${stay.stars}★` : 'Без звёзд'} · ${stay.type}`,
+      price: amount === null ? null : formatRubles(amount),
+      unit: `за ${formatNightCount(nights)} · ${guests} гост.`,
+      amount,
+    }
+  })
+  const tickets: TicketCard[] = (offers?.tickets ?? []).slice(0, 3).map((ticket) => {
+    const amount = ticket.pricePerPerson === null ? null : ticket.pricePerPerson * guests
+    return {
+      title: ticket.title,
+      price: amount === null ? null : formatRubles(amount),
+      amount,
+      legs: [{
+        departure: ticket.departTime,
+        departureDate: preferences.startDate,
+        departureStation: ticket.fromStation,
+        arrival: ticket.arriveTime,
+        arrivalDate: preferences.startDate,
+        arrivalStation: ticket.toStation,
+        duration: '',
+      }],
+    }
+  })
+  return { hotels, tickets }
+}
 
 function OffersPage({
   onDone,
@@ -945,6 +949,9 @@ function OffersPage({
   preferences,
   partners,
   onPartner,
+  offers,
+  offersLoading,
+  offersNotes,
 }: {
   onDone: () => void
   onBack: () => void
@@ -955,13 +962,16 @@ function OffersPage({
   preferences: TripPreferences
   partners: Partner[]
   onPartner: (partner: Partner, offerTitle: string, event: MouseEvent<HTMLAnchorElement>) => void
+  offers: OffersPayload | null
+  offersLoading: boolean
+  offersNotes: string[]
 }) {
+  const cards = buildOfferCards(offers, preferences)
   const isFavorite = (category: OfferCategory, title: string) =>
     favorites.some((item) => item.category === category && item.title === title)
-  const hasCompleteSelection = Boolean(selections.hotel && selections.ticket && selections.excursion)
+  const hasCompleteSelection = Boolean(selections.hotel && selections.ticket)
   const guestCount = preferences.adults + preferences.children
-  const nights = Math.max(1, getTripDayCount(preferences.startDate, preferences.endDate) - 1)
-  const partnerFor = (category: Partner['category']) =>
+    const partnerFor = (category: Partner['category']) =>
     partners.find((partner) => partner.category === category)
 
   return (
@@ -977,18 +987,17 @@ function OffersPage({
       <section className="offer-section hotels-section">
         <h2>Где остановиться</h2>
         <div className="hotel-list">
-          {hotels.map((offer) => {
+          {cards.hotels.map((offer) => {
             const isSelected = selections.hotel === offer.title
             return (
               <article className={isSelected ? 'hotel-card selected' : 'hotel-card'} key={offer.title}>
-                <img src={offer.image} alt="" />
                 <div className="hotel-copy">
                   <strong>{offer.title}</strong>
                   <small>{offer.text}</small>
-                  <small>{offer.meta.replace(/\d+ взрослых/, formatGuestCount(preferences.adults, preferences.children))}</small>
+                  <small>{offer.meta}</small>
                 </div>
                 <div className="hotel-footer">
-                  <span><b>{priceForStay(offer.price, guestCount, nights)}</b><small>на {guestCount} · за {formatNightCount(nights)}</small></span>
+                  <span><b>{offer.price ?? 'цена не подтверждена'}</b><small>{offer.price ? offer.unit : 'источник цены не подключён'}</small></span>
                   <div className="offer-actions">
                     <button className={isFavorite('hotel', offer.title) ? 'offer-favorite active' : 'offer-favorite'} type="button" aria-label={isFavorite('hotel', offer.title) ? 'Убрать из избранного' : 'В избранное'} onClick={() => onToggleFavorite('hotel', offer.title)}>
                       <Heart size={16} fill={isFavorite('hotel', offer.title) ? 'currentColor' : 'none'} />
@@ -1019,7 +1028,7 @@ function OffersPage({
       <section className="offer-section tickets-section">
         <h2>Как добраться</h2>
         <div className="ticket-list">
-          {tickets.map((ticket) => {
+          {cards.tickets.map((ticket) => {
             const isSelected = selections.ticket === ticket.title
             return (
               <article className={isSelected ? 'ticket-card selected' : 'ticket-card'} key={ticket.title}>
@@ -1046,7 +1055,7 @@ function OffersPage({
                   })}
                 </div>
                 <div className="ticket-footer">
-                  <span><b>{priceForGroup(ticket.price, guestCount)}</b><small>на {guestCount}</small></span>
+                  <span><b>{ticket.price ?? 'цена не подтверждена'}</b><small>{ticket.price ? `на ${guestCount}` : 'источник цены не подключён'}</small></span>
                   <div className="offer-actions">
                     <button className={isFavorite('ticket', ticket.title) ? 'offer-favorite active' : 'offer-favorite'} type="button" aria-label={isFavorite('ticket', ticket.title) ? 'Убрать из избранного' : 'В избранное'} onClick={() => onToggleFavorite('ticket', ticket.title)}>
                       <Heart size={16} fill={isFavorite('ticket', ticket.title) ? 'currentColor' : 'none'} />
@@ -1074,54 +1083,16 @@ function OffersPage({
         </div>
       </section>
 
-      <section className="offer-section excursions-section">
-        <h2>Что откроем</h2>
-        <div className="excursion-list">
-          {excursions.map((excursion, index) => {
-            const isSelected = selections.excursion === excursion.title
-            const excursionDay = Math.min([2, 1, 2][index], nights)
-            const excursionDate = formatTripDateAtOffset(preferences.startDate, excursionDay)
-            return (
-              <article className={isSelected ? 'excursion-card selected' : 'excursion-card'} key={excursion.title}>
-                <strong>{excursion.title}</strong>
-                <small className="excursion-description">{excursion.description}</small>
-                <div className="excursion-schedule">
-                  <span><b>{excursion.start}</b><small>{excursionDate}</small></span>
-                  <div className="route-track"><span>{excursion.duration}</span></div>
-                  <span className="arrival"><b>{excursion.end}</b><small>{excursionDate}</small></span>
-                </div>
-                <div className="excursion-footer">
-                  <span><b>{priceForGroup(excursion.price, guestCount)}</b><small>на {guestCount}</small></span>
-                  <div className="offer-actions">
-                    <button className={isFavorite('excursion', excursion.title) ? 'offer-favorite active' : 'offer-favorite'} type="button" aria-label={isFavorite('excursion', excursion.title) ? 'Убрать из избранного' : 'В избранное'} onClick={() => onToggleFavorite('excursion', excursion.title)}>
-                      <Heart size={16} fill={isFavorite('excursion', excursion.title) ? 'currentColor' : 'none'} />
-                    </button>
-                    <button type="button" onClick={() => onSelect('excursion', excursion.title)}>
-                      {isSelected ? 'Выбрано' : 'Выбрать'}
-                    </button>
-                    {partnerFor('excursion') && (
-                      <a
-                        className="partner-link"
-                        href={partnerFor('excursion')!.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Перейти к партнёру для ${excursion.title}`}
-                        onClick={(event) => onPartner(partnerFor('excursion')!, excursion.title, event)}
-                      >
-                        <ArrowRight size={15} />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </article>
-            )
-          })}
+      
+      {offersNotes.length > 0 && (
+        <div className="offers-notes">
+          {offersNotes.map((note) => <small key={note}>{note}</small>)}
         </div>
-      </section>
+      )}
       <small className="offers-help">
         {hasCompleteSelection
           ? 'Выборы сохранены. Можно собрать маршрут.'
-          : 'Выберите по одному варианту жилья, билетов и экскурсии.'}
+          : offersLoading ? 'Загружаем предложения…' : 'Выберите вариант жилья и билета.'}
       </small>
       <button className="primary offers-primary" type="button" onClick={onDone} disabled={!hasCompleteSelection}>
         Сформировать маршрут <ArrowRight size={18} />
@@ -1130,11 +1101,10 @@ function OffersPage({
   )
 }
 
-function ItineraryPage({ onBack, trip }: { onBack: () => void; trip: SavedTrip }) {
+function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: SavedTrip; cards: OfferCards }) {
   const { preferences, selections } = trip
-  const selectedHotel = hotels.find((offer) => offer.title === selections.hotel)
-  const selectedTicket = tickets.find((offer) => offer.title === selections.ticket)
-  const selectedExcursion = excursions.find((offer) => offer.title === selections.excursion)
+  const selectedHotel = cards.hotels.find((offer) => offer.title === selections.hotel)
+  const selectedTicket = cards.tickets.find((offer) => offer.title === selections.ticket)
   const aiRoute = trip.generatedRoute
   const offlineKey = `rusin-offline-itinerary:${trip.id}`
   const [offlineSaved, setOfflineSaved] = useState(() => localStorage.getItem(offlineKey) !== null)
@@ -1143,9 +1113,9 @@ function ItineraryPage({ onBack, trip }: { onBack: () => void; trip: SavedTrip }
   const guestCount = preferences.adults + preferences.children
   const dailyLimit = preferences.dailyBudget * guestCount
 
-  const excursionPrice = selectedExcursion ? amountForGroup(selectedExcursion.price, guestCount) : 0
-  const hotelPrice = selectedHotel ? amountForStay(selectedHotel.price, guestCount, Math.max(1, tripDays - 1)) : 0
-  const ticketPrice = selectedTicket ? amountForGroup(selectedTicket.price, guestCount) : 0
+  const excursionPrice = 0
+  const hotelPrice = selectedHotel?.amount ?? 0
+  const ticketPrice = selectedTicket?.amount ?? 0
   const costScale = guestCount / 2 * tripDays / 4
   const foodBudget = Math.round(18000 * costScale)
   const museumsBudget = Math.round(6000 * costScale)
@@ -1154,7 +1124,7 @@ function ItineraryPage({ onBack, trip }: { onBack: () => void; trip: SavedTrip }
   const travelBudget = hotelPrice + ticketPrice
   const tripBudget = cityBudget + travelBudget
   const budgetRemainder = dailyLimit * tripDays - cityBudget
-  const formatLeg = (leg: (typeof tickets)[number]['legs'][number], date: string) =>
+  const formatLeg = (leg: TicketLeg, date: string) =>
     `${formatTripDate(date)} · ${leg.departureStation} ${leg.departure} → ${leg.arrivalStation} ${leg.arrival}`
   const itineraryDate = new Date(`${preferences.startDate}T00:00:00`)
   itineraryDate.setDate(itineraryDate.getDate() + Math.min(1, tripDays - 1))
@@ -1211,7 +1181,6 @@ function ItineraryPage({ onBack, trip }: { onBack: () => void; trip: SavedTrip }
       dates: formatTripRange(preferences.startDate, preferences.endDate),
       hotel: selectedHotel ?? null,
       ticket: selectedTicket ?? null,
-      excursion: selectedExcursion ?? null,
       generatedRoute: aiRoute ?? null,
       dayStops,
       budget: { city: cityBudget, travel: travelBudget, total: tripBudget },
@@ -1250,7 +1219,7 @@ function ItineraryPage({ onBack, trip }: { onBack: () => void; trip: SavedTrip }
               <Building2 size={18} />
               <div>
                 <strong>{selectedHotel.title}</strong>
-                <small>{selectedHotel.meta.replace(/\d+ взрослых/, formatGuestCount(preferences.adults, preferences.children))}<br />{formatTripRange(preferences.startDate, preferences.endDate)} · {formatNightCount(Math.max(1, tripDays - 1))} · {priceForStay(selectedHotel.price, guestCount, Math.max(1, tripDays - 1))}<br />Заезд с 16:00 · выезд до 12:00</small>
+                <small>{selectedHotel.meta.replace(/\d+ взрослых/, formatGuestCount(preferences.adults, preferences.children))}<br />{formatTripRange(preferences.startDate, preferences.endDate)} · {formatNightCount(Math.max(1, tripDays - 1))} · {selectedHotel.price ?? 'цена не подтверждена'}<br />Заезд с 16:00 · выезд до 12:00</small>
               </div>
             </div>
           )}
@@ -1266,19 +1235,7 @@ function ItineraryPage({ onBack, trip }: { onBack: () => void; trip: SavedTrip }
               </div>
             </>
           )}
-          {selectedExcursion && (
-            <>
-              {(selectedHotel || selectedTicket) && <div className="booking-divider" />}
-              <div className="booking-detail">
-                <MapPin size={18} />
-                <div>
-                  <strong>{selectedExcursion.title}</strong>
-                  <small>{selectedExcursion.description}<br />{priceForGroup(selectedExcursion.price, guestCount)} · на {guestCount}</small>
-                </div>
-              </div>
-            </>
-          )}
-          {!selectedHotel && !selectedTicket && !selectedExcursion && (
+          {!selectedHotel && !selectedTicket && (
             <div className="ai-only-bookings">
               <Sparkles size={18} />
               <span><strong>Маршрут собран ИИ</strong><small>Жильё, билеты и экскурсии подберём отдельным предложением.</small></span>
@@ -1414,7 +1371,7 @@ function ItineraryPage({ onBack, trip }: { onBack: () => void; trip: SavedTrip }
       <section className="itinerary-budget">
         <h2>Бюджет</h2>
         <div className="budget-line"><span>В городе · еда, музеи, экскурсия и транспорт</span><b>{formatRubles(cityBudget)}</b></div>
-        <p>Оценка для {guestCount} путешественников: еда {formatRubles(foodBudget)}, музеи {formatRubles(museumsBudget)}{selectedExcursion ? `, экскурсия «${selectedExcursion.title}» ${formatRubles(excursionPrice)}` : ''}, транспорт {formatRubles(transportBudget)}.</p>
+        <p>Оценка для {guestCount} путешественников: еда {formatRubles(foodBudget)}, музеи {formatRubles(museumsBudget)}, транспорт {formatRubles(transportBudget)}.</p>
         <div className="budget-line"><span>Отель + дорога · отдельно</span><b>{formatRubles(travelBudget)}</b></div>
         <div className="budget-divider" />
         <div className="budget-line total"><span>Вся поездка · оценка</span><b>{formatRubles(tripBudget)}</b></div>
@@ -1521,12 +1478,14 @@ function FavoritesPage({
   onExplore,
   favorites,
   onRemove,
+  cards,
 }: {
   onSearch: () => void
   onProfile: () => void
   onExplore: () => void
   favorites: FavoriteItem[]
   onRemove: (favorite: FavoriteItem) => void
+  cards: OfferCards
 }) {
   const [tab, setTab] = useState('Все')
   const categoryForTab: Record<string, FavoriteItem['category'] | null> = {
@@ -1563,26 +1522,24 @@ function FavoritesPage({
         <div className="favorite-list">
           {visibleFavorites.map((favorite) => {
             const details = favorite.category === 'hotel'
-              ? hotels.find((offer) => offer.title === favorite.title)
+              ? cards.hotels.find((offer) => offer.title === favorite.title)
               : favorite.category === 'ticket'
-                ? tickets.find((offer) => offer.title === favorite.title)
-                : favorite.category === 'excursion'
-                  ? excursions.find((offer) => offer.title === favorite.title)
-                  : undefined
+                ? cards.tickets.find((offer) => offer.title === favorite.title)
+                : undefined
             const categoryLabel = {
               hotel: 'Жильё',
               ticket: 'Билеты',
               excursion: 'Экскурсии',
               place: 'Место',
             }[favorite.category]
-            const description = favorite.category === 'hotel'
-              ? details && 'text' in details ? details.text : 'Вариант размещения'
+            const description = details && 'text' in details
+              ? details.text
               : favorite.category === 'excursion'
-                ? details && 'description' in details ? details.description : 'Впечатление в поездке'
+                ? 'Впечатление в поездке'
                 : favorite.category === 'ticket'
                   ? 'Вариант дороги до города'
                   : 'Место для будущего путешествия'
-            const price = details && 'price' in details ? details.price : null
+            const price = details?.price ?? null
 
             return (
               <article className="favorite-entry" key={`${favorite.category}:${favorite.title}`}>
@@ -1712,8 +1669,12 @@ function App() {
   const [userEmail, setUserEmail] = useState<string | null>(null)
   const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [partners, setPartners] = useState<Partner[]>([])
+  const [offers, setOffers] = useState<OffersPayload | null>(null)
+  const [offersNotes, setOffersNotes] = useState<string[]>([])
+  const [offersLoading, setOffersLoading] = useState(false)
   const [vkUser, setVkUser] = useState<VkUser | null>(null)
   const activeTrip = appState.trips.find((trip) => trip.id === appState.activeTripId)
+  const offerCards = useMemo(() => buildOfferCards(offers, appState.preferences), [offers, appState.preferences])
   const showBottomNav = ['home', 'routes', 'itinerary', 'favorites', 'profile'].includes(screen)
   const activeNavScreen = screen === 'itinerary' ? 'wizard' : screen
 
@@ -1917,6 +1878,23 @@ function App() {
     return `Запрос «${query}» принят. Уточните город, даты и интересы для точного маршрута.`
   }
 
+  useEffect(() => {
+    if (screen !== 'offers' || !backendAvailable) return
+    let cancelled = false
+    setOffersLoading(true)
+    void fetchOffers(appState.preferences).then((result) => {
+      if (cancelled) return
+      if (result.data) {
+        setOffers(result.data)
+        setOffersNotes(result.data.notes ?? [])
+      } else {
+        setOffersNotes([result.error ?? 'Не удалось получить предложения'])
+      }
+      setOffersLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [screen, backendAvailable, appState.preferences])
+
   const handlePartnerClick = async (
     partner: Partner,
     offerTitle: string,
@@ -1972,6 +1950,9 @@ function App() {
           favorites={appState.favorites}
           preferences={appState.preferences}
           partners={partners}
+          offers={offers}
+          offersLoading={offersLoading}
+          offersNotes={offersNotes}
           onPartner={handlePartnerClick}
           onToggleFavorite={toggleFavorite}
           onSelect={(category, title) => setAppState((current) => ({
@@ -1986,7 +1967,7 @@ function App() {
         />
       )}
       {screen === 'itinerary' && (activeTrip
-        ? <ItineraryPage onBack={() => setScreen(itineraryOrigin)} trip={activeTrip} />
+        ? <ItineraryPage onBack={() => setScreen(itineraryOrigin)} trip={activeTrip} cards={offerCards} />
         : <main className="page itinerary-page">
           <p>Маршрут не найден. Создайте новый план поездки.</p>
           <button className="primary" type="button" onClick={startPlanning}>Создать маршрут</button>
@@ -2002,6 +1983,7 @@ function App() {
       )}
       {screen === 'favorites' && (
         <FavoritesPage
+          cards={offerCards}
           favorites={appState.favorites}
           onRemove={(favorite) => toggleFavorite(favorite.category, favorite.title)}
           onSearch={startPlanning}

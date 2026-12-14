@@ -116,6 +116,48 @@ export async function generateItinerary(
   })
 }
 
+export type ServerTicket = {
+  id: string
+  mode: 'plane' | 'train' | 'bus' | 'car' | 'suburban'
+  title: string
+  fromStation: string
+  toStation: string
+  departTime: string
+  arriveTime: string
+  transferMinutes: number | null
+  transferHub: string | null
+  pricePerPerson: number | null
+  priceSource: 'partner-api' | 'yandex-rasp' | 'unavailable'
+  link: string
+}
+
+export type ServerStay = {
+  id: string
+  title: string
+  type: 'hotel' | 'apartment' | 'hostel' | 'private' | 'other'
+  stars: number | null
+  area: 'center' | 'suburb' | 'outside'
+  distanceToCenterKm: number
+  pricePerNight: number | null
+  priceSource: 'partner-api' | 'unavailable'
+  link: string
+  dietaryMatches: string[]
+}
+
+export type OffersPayload = {
+  tickets: ServerTicket[]
+  stays: ServerStay[]
+  notes?: string[]
+  sources?: Record<string, string>
+}
+
+export async function fetchOffers(preferences: TripPreferences) {
+  return request<OffersPayload>('/api/offers', {
+    method: 'POST',
+    body: JSON.stringify({ preferences }),
+  })
+}
+
 export type Partner = {
   category: 'hotel' | 'ticket' | 'excursion'
   name: string
