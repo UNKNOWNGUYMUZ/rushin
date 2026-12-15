@@ -1115,7 +1115,14 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
   useEffect(() => {
     let cancelled = false
     void fetchAlerts(preferences.city, preferences.startDate, preferences.endDate).then((result) => {
-      if (!cancelled) setAlerts(result.data)
+      if (cancelled) return
+      setAlerts(result.data ?? {
+        alerts: [],
+        status: 'unavailable',
+        source: null,
+        checkedAt: new Date().toISOString(),
+        note: 'Официальные источники предупреждений недоступны. Отсутствие данных не означает безопасность.',
+      })
     })
     return () => { cancelled = true }
   }, [preferences.city, preferences.startDate, preferences.endDate])
