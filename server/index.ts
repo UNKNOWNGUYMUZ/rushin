@@ -274,6 +274,19 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, database: 'sqlite' })
 })
 
+app.get('/api/alerts', (_req, res) => {
+  const feedUrl = process.env.RISK_FEED_URL
+  res.json({
+    alerts: [],
+    status: feedUrl ? 'unavailable' : 'not_configured',
+    source: feedUrl || null,
+    checkedAt: new Date().toISOString(),
+    note: feedUrl
+      ? 'Лента официальных предупреждений задана, но разбор ответа не настроен.'
+      : 'Официальные источники предупреждений не подключены. Отсутствие данных здесь не означает безопасность.',
+  })
+})
+
 const partnerCatalog = [
   {
     category: 'hotel',

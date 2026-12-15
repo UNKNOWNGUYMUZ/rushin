@@ -60,6 +60,8 @@ import {
   fetchOffers,
   type OffersPayload,
   getPartners,
+  fetchAlerts,
+  type AlertsPayload,
   getPartnerSearchUrl,
   trackPartnerClick,
   type Partner,
@@ -1109,6 +1111,14 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
   const offlineKey = `rusin-offline-itinerary:${trip.id}`
   const [offlineSaved, setOfflineSaved] = useState(() => localStorage.getItem(offlineKey) !== null)
   const [selectedDay, setSelectedDay] = useState(1)
+  const [alerts, setAlerts] = useState<AlertsPayload | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    void fetchAlerts(preferences.city, preferences.startDate, preferences.endDate).then((result) => {
+      if (!cancelled) setAlerts(result.data)
+    })
+    return () => { cancelled = true }
+  }, [preferences.city, preferences.startDate, preferences.endDate])
   const tripDays = getTripDayCount(preferences.startDate, preferences.endDate)
   const guestCount = preferences.adults + preferences.children
   const dailyLimit = preferences.dailyBudget * guestCount
@@ -1392,11 +1402,14 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
         <small>Погодный API не подключён</small>
       </section>
       <section className="itinerary-info-card safety-card">
-        <div className="safety-heading"><ShieldAlert size={20} /><span>Демонстрационный пример · не актуальное оповещение</span></div>
-        <h2>Возможная угроза БПЛА</h2>
-        <p>В реальном приложении здесь будут актуальные официальные уведомления. Если получите оповещение, приостановите прогулку и следуйте указаниям служб; в помещении держитесь подальше от окон.</p>
+        <div className="safety-heading"><ShieldAlert size={20} /><span>{alerts?.alerts.length ? 'Официальные предупреждения' : 'Официальные предупреждения не подключены'}</span></div>
+        <h2>{alerts?.alerts.length ? 'Актуальные предупреждения' : 'Данных об угрозах нет'}</h2>
+        <p>{alerts?.note ?? 'Загружаем статус официальных источников…'}</p>
+        {(alerts?.alerts ?? []).map((item, index) => (
+          <p key={index}><strong>{item.title}</strong> {item.text}</p>
+        ))}
         <div className="info-divider" />
-        <small>Источник оповещений пока не подключён</small>
+        <small>{alerts?.checkedAt ? `Проверено: ${new Date(alerts.checkedAt).toLocaleString('ru-RU')}` : 'Источник оповещений пока не подключён'}</small>
       </section>
       <section className="take-itinerary">
         <h2>Возьмите маршрут<br />с собой</h2>

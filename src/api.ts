@@ -158,6 +158,21 @@ export async function fetchOffers(preferences: TripPreferences) {
   })
 }
 
+export type AlertItem = { title?: string; text?: string; sourceUrl?: string; level?: string }
+
+export type AlertsPayload = {
+  alerts: AlertItem[]
+  status: 'ok' | 'not_configured' | 'unavailable'
+  source: string | null
+  checkedAt: string
+  note: string
+}
+
+export async function fetchAlerts(city: string, startDate: string, endDate: string) {
+  const qs = new URLSearchParams({ city, startDate, endDate }).toString()
+  return request<AlertsPayload>(`/api/alerts?${qs}`)
+}
+
 export type Partner = {
   category: 'hotel' | 'ticket' | 'excursion'
   name: string
