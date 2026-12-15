@@ -203,12 +203,7 @@
 }
 .city-picker > div::-webkit-scrollbar { display: none; }
 .city-picker button {
-  flex: 0 0 auto;
-  width: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
+  flex: 0 0 100%;
   scroll-snap-align: start;
 }
 .city-picker button,
@@ -502,8 +497,7 @@
 }
 .recommendations::-webkit-scrollbar { display: none; }
 .recommendation {
-  flex: 0 0 auto;
-  width: min(82%, 300px);
+  flex: 0 0 calc((100% - 8px) / 2);
   height: 199px;
   scroll-snap-align: start;
   border: 0;
@@ -2475,8 +2469,7 @@
 }
 .places-grid::-webkit-scrollbar { display: none; }
 .place-card {
-  flex: 0 0 auto;
-  width: 200px;
+  flex: 0 0 calc((100% - 8px) / 2);
   scroll-snap-align: start;
   border: 0;
   border-radius: 18px;
@@ -2505,5 +2498,5 @@
   margin: 6px 0 8px;
 }
 @media (min-width: 720px) {
-  .place-card { width: 240px; }
+  .place-card { flex-basis: calc((100% - 16px) / 3); }
 }
