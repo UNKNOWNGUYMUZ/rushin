@@ -69,10 +69,13 @@ export type TransferInfo = {
 
 export type BudgetBreakdown = {
   total: number
+  currency: 'RUB'
   tickets: number | null
   stays: number | null
   attractions: number
   food: number
+  foodIsEstimate: boolean
+  transport: number | null
   note: string
 }
 
@@ -210,13 +213,16 @@ export function buildBudget(
 
   return {
     total,
+    currency: 'RUB',
     tickets: ticketPrice !== null ? ticketPrice : null,
     stays: stayPrice !== null ? stayPrice * nights : null,
     attractions: ml.budgetPlan.attractions,
     food: ml.budgetPlan.food,
+    foodIsEstimate: true,
+    transport: null,
     note: ticketPrice === null || stayPrice === null
-      ? 'Р‘РёР»РµС‚С‹ Рё Р¶РёР»СЊС‘ РїРѕРєР°Р·Р°РЅС‹ Р±РµР· СЃСѓРјРј: РїР°СЂС‚РЅС‘СЂСЃРєРёРµ API РЅРµ РїРѕРґРєР»СЋС‡РµРЅС‹. Р‘СЋРґР¶РµС‚ СЂР°СЃРїСЂРµРґРµР»С‘РЅ РїРѕ РїРѕРґС‚РІРµСЂР¶РґС‘РЅРЅС‹Рј РґР°РЅРЅС‹Рј вЂ” РІС…РѕРґРЅС‹Рј Р±РёР»РµС‚Р°Рј Рё РѕС†РµРЅРєРµ РїРёС‚Р°РЅРёСЏ.'
-      : 'Р‘СЋРґР¶РµС‚ СЂР°СЃРїСЂРµРґРµР»С‘РЅ РїРѕ РїРѕРґС‚РІРµСЂР¶РґС‘РЅРЅС‹Рј РїР°СЂС‚РЅС‘СЂСЃРєРёРј РґР°РЅРЅС‹Рј.',
+      ? 'Часть статей не включена в расчёт: нет подтверждённых цен. Питание — оценка.'
+      : 'Бюджет рассчитан по подтверждённым данным и оценке питания.',
   }
 }
 

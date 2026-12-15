@@ -1113,14 +1113,16 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
   const guestCount = preferences.adults + preferences.children
   const dailyLimit = preferences.dailyBudget * guestCount
 
-  const excursionPrice = 0
-  const hotelPrice = selectedHotel?.amount ?? 0
-  const ticketPrice = selectedTicket?.amount ?? 0
-  const costScale = guestCount / 2 * tripDays / 4
-  const foodBudget = Math.round(18000 * costScale)
-  const museumsBudget = Math.round(6000 * costScale)
-  const transportBudget = Math.round(1000 * costScale)
-  const cityBudget = foodBudget + museumsBudget + transportBudget + excursionPrice
+  const serverBudget = trip.generatedRoute?.budget
+  const hotelPrice = serverBudget ? (serverBudget.stays ?? 0) : (selectedHotel?.amount ?? 0)
+  const ticketPrice = serverBudget ? (serverBudget.tickets ?? 0) : (selectedTicket?.amount ?? 0)
+  const foodBudget = serverBudget?.food ?? 0
+  const museumsBudget = serverBudget?.attractions ?? 0
+  const transportBudget = serverBudget?.transport ?? null
+  const foodIsEstimate = serverBudget?.foodIsEstimate ?? true
+  const staysKnown = serverBudget ? serverBudget.stays !== null : Boolean(selectedHotel && selectedHotel.amount !== null)
+  const ticketsKnown = serverBudget ? serverBudget.tickets !== null : Boolean(selectedTicket && selectedTicket.amount !== null)
+  const cityBudget = foodBudget + museumsBudget + (transportBudget ?? 0)
   const travelBudget = hotelPrice + ticketPrice
   const tripBudget = cityBudget + travelBudget
   const budgetRemainder = dailyLimit * tripDays - cityBudget
@@ -1370,11 +1372,13 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
       </section>
       <section className="itinerary-budget">
         <h2>Бюджет</h2>
-        <div className="budget-line"><span>В городе · еда, музеи, экскурсия и транспорт</span><b>{formatRubles(cityBudget)}</b></div>
-        <p>Оценка для {guestCount} путешественников: еда {formatRubles(foodBudget)}, музеи {formatRubles(museumsBudget)}, транспорт {formatRubles(transportBudget)}.</p>
-        <div className="budget-line"><span>Отель + дорога · отдельно</span><b>{formatRubles(travelBudget)}</b></div>
+        <div className="budget-line"><span>Жильё</span><b>{staysKnown ? formatRubles(hotelPrice) : 'не включено — цена не подтверждена'}</b></div>
+        <div className="budget-line"><span>Билеты</span><b>{ticketsKnown ? formatRubles(ticketPrice) : 'не включено — цена не подтверждена'}</b></div>
+        <div className="budget-line"><span>Достопримечательности</span><b>{formatRubles(museumsBudget)}</b></div>
+        <div className="budget-line"><span>Питание{foodIsEstimate ? ' (оценка)' : ''}</span><b>{formatRubles(foodBudget)}</b></div>
+        <div className="budget-line"><span>Местный транспорт</span><b>{transportBudget === null ? 'не включено — источник не подключён' : formatRubles(transportBudget)}</b></div>
         <div className="budget-divider" />
-        <div className="budget-line total"><span>Вся поездка · оценка</span><b>{formatRubles(tripBudget)}</b></div>
+        <div className="budget-line total"><span>Итого по учтённым статьям</span><b>{formatRubles(tripBudget)}</b></div>
         <p>{budgetRemainder >= 0
           ? `В лимите на весь маршрут остаётся ${formatRubles(budgetRemainder)}.`
           : `Оценка превышает лимит на ${formatRubles(Math.abs(budgetRemainder))}.`}</p>
