@@ -1422,7 +1422,7 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
         <h2>Возьмите маршрут<br />с собой</h2>
         <p>Два способа держать план под рукой. Выберите действие — ничего ещё не скачано.</p>
         <button className="download-action" type="button" onClick={() => window.print()}><Download size={20} />Скачать PDF</button>
-        <small>Экспорт в отдельный файл: расписание и заметки. Не сохраняет маршрут в профиле.</small>
+        <small>Откроется окно печати — выберите «Сохранить как PDF». Экспортируется сохранённая версия маршрута.</small>
         <button className="offline-action" type="button" onClick={shareItinerary}>
           <Map size={20} />Поделиться маршрутом
         </button>
@@ -1439,10 +1439,13 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
           <div><strong>Профиль → Мои маршруты</strong><small>{offlineSaved ? 'Маршрут сохранён офлайн на этом устройстве.' : 'Здесь будет доступен маршрут после сохранения офлайн.'}</small></div>
         </div>
       </section>
+      <div className="print-header">
+        <strong>Русин · маршрут {preferences.city}</strong>
+        <span>Сформировано: {new Date(trip.createdAt).toLocaleDateString('ru-RU')}</span>
+      </div>
     </main>
   )
 }
-
 function RoutesPage({
   onOpen,
   onBack,

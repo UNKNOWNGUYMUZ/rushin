@@ -2425,11 +2425,39 @@
   }
 }
 
+.print-header {
+  display: none;
+}
+
 @media print {
+  @page { margin: 16mm; }
+  body { background: #ffffff; }
   .app-shell { width: 100%; min-height: 0; overflow: visible; box-shadow: none; }
-  .page { max-height: none; min-height: 0; overflow: visible; padding: 20px; }
+  .page { max-height: none; min-height: 0; overflow: visible; padding: 0; }
   .bottom-nav,
-  .offers-header { display: none !important; }
+  .offers-header,
+  .icon-button,
+  .cookie-banner,
+  .take-itinerary { display: none !important; }
+  .print-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 0 12px;
+    border-bottom: 1px solid #d0d5dd;
+    margin-bottom: 12px;
+    font-size: 12px;
+  }
+  .stop-card, .booking-detail, .budget-line, .recommendation, .itinerary-info-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  a[href]::after {
+    content: " (" attr(href) ")";
+    font-size: 10px;
+    color: #555555;
+    word-break: break-all;
+  }
 }
 
 .cookie-banner {
