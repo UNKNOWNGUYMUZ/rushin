@@ -267,8 +267,8 @@ export function pickOffers(
   const budgetForStays = dailyBudget * context.days
 
   const tickets = [...context.tickets].slice(0, 3)
-  if (tickets.some((ticket) => ticket.transferMinutes)) {
-    notes.push('в подборке есть билет с пересадкой — маршрут учтёт, где провести время')
+  if (tickets.some((ticket) => ticket.transferMinutes || ticket.hasTransfers)) {
+    notes.push('в подборке есть билет с пересадкой — время и место пересадки уточняйте на Туту')
   }
 
   const scoredStays = context.stays

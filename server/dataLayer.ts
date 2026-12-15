@@ -1,5 +1,11 @@
 import crypto from 'node:crypto'
 import { enrichContext, enrichPlaces } from './providers/index.js'
+import {
+  getTutuBusDirection,
+  getTutuHotels,
+  getTutuRailDirections,
+  normalizeCityName,
+} from './tutuData.js'
 
 export type TripPreferencesInput = {
   city?: unknown
@@ -73,8 +79,10 @@ export type TransportOffer = {
   arriveTime: string
   transferMinutes: number | null
   transferHub: string | null
+  hasTransfers?: boolean
   pricePerPerson: number | null
   priceSource: 'partner-api' | 'yandex-rasp' | 'unavailable'
+  source?: 'tutu-directions' | 'fallback'
   link: string
 }
 
@@ -83,12 +91,15 @@ export type StayOffer = {
   title: string
   type: 'hotel' | 'apartment' | 'hostel' | 'private' | 'other'
   stars: number | null
-  area: 'center' | 'suburb' | 'outside'
-  distanceToCenterKm: number
+  area: 'center' | 'suburb' | 'outside' | 'unknown'
+  distanceToCenterKm: number | null
+  address?: string
   pricePerNight: number | null
-  priceSource: 'partner-api' | 'unavailable'
+  priceSource: 'partner-api' | 'tutu-hotels' | 'unavailable'
   link: string
   dietaryMatches: string[]
+  score?: number | null
+  image?: string | null
 }
 
 export type DataContext = {
@@ -224,96 +235,151 @@ function isAttractionInSeason(attraction: Attraction, month: number) {
   return true
 }
 
-function partnerTickets(city: string, origin: string): TransportOffer[] {
-  const hasPartner = Boolean(process.env.TUTU_AFFILIATE_URL)
-  const unavailable = !hasPartner
-  return [
-    {
-      id: 'ticket-train-1',
-      mode: 'train',
-      title: 'Поезд · плацкарт',
-      fromStation: origin,
-      toStation: city,
-      departTime: '21:40',
-      arriveTime: '08:20',
-      transferMinutes: null,
-      transferHub: null,
-      pricePerPerson: null,
-      priceSource: unavailable ? 'unavailable' : 'partner-api',
-      link: process.env.TUTU_AFFILIATE_URL || 'https://www.tutu.ru/',
-    },
-    {
-      id: 'ticket-train-2',
-      mode: 'train',
-      title: 'Поезд · купе',
-      fromStation: origin,
-      toStation: city,
-      departTime: '21:40',
-      arriveTime: '08:20',
-      transferMinutes: null,
-      transferHub: null,
-      pricePerPerson: null,
-      priceSource: unavailable ? 'unavailable' : 'partner-api',
-      link: process.env.TUTU_AFFILIATE_URL || 'https://www.tutu.ru/',
-    },
-    {
-      id: 'ticket-plane-1',
-      mode: 'plane',
-      title: 'Самолёт · эконом, с пересадкой',
-      fromStation: origin,
-      toStation: city,
-      departTime: '10:05',
-      arriveTime: '16:40',
-      transferMinutes: 145,
-      transferHub: 'Москва, Шереметьево',
-      pricePerPerson: null,
-      priceSource: unavailable ? 'unavailable' : 'partner-api',
-      link: process.env.TUTU_AFFILIATE_URL || 'https://www.tutu.ru/',
-    },
-  ]
+function tutuLink() {
+  return process.env.TUTU_AFFILIATE_URL || 'https://www.tutu.ru/'
 }
 
-function partnerStays(city: string): StayOffer[] {
-  const hasPartner = Boolean(process.env.YANDEX_TRAVEL_URL)
-  const source: StayOffer['priceSource'] = hasPartner ? 'partner-api' : 'unavailable'
-  return [
-    {
-      id: 'stay-hotel-center',
-      title: `Отель в центре ${city}`,
-      type: 'hotel',
-      stars: 4,
-      area: 'center',
-      distanceToCenterKm: 0.8,
-      pricePerNight: null,
-      priceSource: source,
-      link: process.env.YANDEX_TRAVEL_URL || 'https://travel.yandex.ru/',
-      dietaryMatches: ['без ограничений', 'вегетарианская'],
-    },
-    {
-      id: 'stay-apartment-center',
-      title: 'Апартаменты с кухней',
-      type: 'apartment',
+function buildTickets(city: string, origin: string): TransportOffer[] {
+  const link = tutuLink()
+  const tickets: TransportOffer[] = []
+  const sameCity = normalizeCityName(origin) === normalizeCityName(city)
+  if (sameCity) {
+    return [{
+      id: 'local-no-ticket',
+      mode: 'suburban',
+      title: `Билет между городами не требуется · ${city}`,
+      fromStation: city,
+      toStation: city,
+      departTime: '—',
+      arriveTime: '—',
+      transferMinutes: null,
+      transferHub: null,
+      hasTransfers: false,
+      pricePerPerson: 0,
+      priceSource: 'unavailable',
+      source: 'fallback',
+      link,
+    }]
+  }
+  {
+    const rail = getTutuRailDirections(origin, city)
+    const direct = rail.filter((direction) => !direction.hasTransfers)
+    const transfer = rail.find((direction) => direction.hasTransfers)
+    const bus = getTutuBusDirection(origin, city)
+    const addTrain = (route: (typeof rail)[number], hasTransfers: boolean) => {
+      const title = hasTransfers
+        ? `Поезд с пересадкой · ${origin} → ${city}`
+        : `Поезд · ${route.fromStation} → ${route.toStation}`
+      tickets.push({
+        id: `tutu-train-${route.fromCode}-${route.toCode}-${hasTransfers ? 'transfer' : 'direct'}`,
+        mode: 'train',
+        title,
+        fromStation: route.fromStation,
+        toStation: route.toStation,
+        departTime: '—',
+        arriveTime: '—',
+        transferMinutes: null,
+        transferHub: null,
+        hasTransfers,
+        pricePerPerson: null,
+        priceSource: 'unavailable',
+        source: 'tutu-directions',
+        link,
+      })
+    }
+    if (direct[0]) addTrain(direct[0], false)
+    if (transfer) addTrain(transfer, true)
+    if (bus) {
+      tickets.push({
+        id: `tutu-bus-${bus.fromId}-${bus.toId}`,
+        mode: 'bus',
+        title: `Автобус · ${origin} → ${city}`,
+        fromStation: bus.fromStation,
+        toStation: bus.toStation,
+        departTime: '—',
+        arriveTime: '—',
+        transferMinutes: null,
+        transferHub: null,
+        hasTransfers: false,
+        pricePerPerson: null,
+        priceSource: 'unavailable',
+        source: 'tutu-directions',
+        link,
+      })
+    }
+    if (direct[1]) addTrain(direct[1], false)
+  }
+  if (!tickets.length) {
+    tickets.push({
+      id: 'tutu-fallback',
+      mode: 'train',
+      title: `Направление ${origin} → ${city} · уточнить на Туту`,
+      fromStation: origin,
+      toStation: city,
+      departTime: '—',
+      arriveTime: '—',
+      transferMinutes: null,
+      transferHub: null,
+      hasTransfers: false,
+      pricePerPerson: null,
+      priceSource: 'unavailable',
+      source: 'fallback',
+      link,
+    })
+  }
+  return tickets
+}
+
+function stayType(category: string): StayOffer['type'] {
+  const value = category.toLowerCase()
+  if (value.includes('хостел')) return 'hostel'
+  if (value.includes('апарт') || value.includes('коттедж') || value.includes('комнат')) return 'apartment'
+  if (value.includes('гостевой дом')) return 'private'
+  if (value.includes('кемпинг') || value.includes('ферма') || value.includes('глэмпинг') || value.includes('база отдыха') || value.includes('турбаза')) return 'other'
+  return 'hotel'
+}
+
+function buildStays(city: string): StayOffer[] {
+  const hotels = getTutuHotels(city)
+  const link = tutuLink()
+  if (!hotels.length) {
+    return [{
+      id: `stay-fallback-${normalizeCityName(city).replace(/\s+/g, '-')}`,
+      title: `Жильё в ${city} — подобрать на Туту`,
+      type: 'other',
       stars: null,
-      area: 'center',
-      distanceToCenterKm: 1.4,
+      area: 'unknown',
+      distanceToCenterKm: null,
       pricePerNight: null,
-      priceSource: source,
-      link: process.env.YANDEX_TRAVEL_URL || 'https://travel.yandex.ru/',
-      dietaryMatches: ['без ограничений', 'вегетарианская', 'веганская', 'халяль', 'кошерная', 'без глютена'],
-    },
-    {
-      id: 'stay-hotel-suburb',
-      title: 'Отель в пригороде с парковкой',
-      type: 'hotel',
-      stars: 3,
-      area: 'suburb',
-      distanceToCenterKm: 7.5,
-      pricePerNight: null,
-      priceSource: source,
-      link: process.env.YANDEX_TRAVEL_URL || 'https://travel.yandex.ru/',
-      dietaryMatches: ['без ограничений'],
-    },
-  ]
+      priceSource: 'unavailable',
+      link,
+      dietaryMatches: [],
+    }]
+  }
+  const sorted = [...hotels].sort((a, b) => {
+    const priceDelta = Number(a.price === null) - Number(b.price === null)
+    if (priceDelta !== 0) return priceDelta
+    const scoreDelta = (b.score ?? 0) - (a.score ?? 0)
+    if (scoreDelta !== 0) return scoreDelta
+    return (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY)
+  })
+  const priced = sorted.filter((hotel) => hotel.price !== null)
+  const selection = (priced.length >= 3 ? priced : sorted).slice(0, 24)
+  return selection.map((hotel) => ({
+    id: `tutu-hotel-${hotel.id}`,
+    title: hotel.name,
+    type: stayType(hotel.category),
+    stars: hotel.stars !== null ? Math.round(hotel.stars) : null,
+    area: 'unknown' as const,
+    distanceToCenterKm: null,
+    address: hotel.address || undefined,
+    pricePerNight: hotel.price,
+    priceSource: hotel.price !== null ? 'tutu-hotels' as const : 'unavailable' as const,
+    link: hotel.url || link,
+    dietaryMatches: hotel.facilities.includes('Диетическое меню (по запросу)') ? ['диетическое меню'] : [],
+    score: hotel.score,
+    image: hotel.image,
+  }))
 }
 
 export async function collectContext(preferences: TripPreferencesInput): Promise<DataContext> {
@@ -355,13 +421,19 @@ export async function collectContext(preferences: TripPreferencesInput): Promise
     mergedAttractions.push(place)
   }
 
-  const tickets = partnerTickets(city, origin)
-  const stays = partnerStays(city)
-  if (tickets.every((ticket) => ticket.priceSource === 'unavailable')) {
-    unavailable.push('цены на билеты не подключены — партнёрский API недоступен')
+  const tickets = buildTickets(city, origin)
+  const stays = buildStays(city)
+  if (tickets.every((ticket) => ticket.priceSource === 'unavailable' && ticket.pricePerPerson === null)) {
+    if (tickets.some((ticket) => ticket.source === 'tutu-directions')) {
+      unavailable.push('цены на билеты не подключены — показаны направления поездов и автобусов из выгрузки Tutu, расписание и стоимость уточняйте на Туту')
+    } else {
+      unavailable.push('цены на билеты не подключены — партнёрский API недоступен')
+    }
   }
   if (stays.every((stay) => stay.priceSource === 'unavailable')) {
     unavailable.push('цены на жильё не подключены — партнёрский API недоступен')
+  } else if (stays.some((stay) => stay.priceSource === 'tutu-hotels')) {
+    unavailable.push('цены на жильё — из выгрузки Tutu (базовая стоимость за ночь), итоговую стоимость уточняйте при бронировании')
   }
 
   return {

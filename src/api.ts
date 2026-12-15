@@ -126,8 +126,10 @@ export type ServerTicket = {
   arriveTime: string
   transferMinutes: number | null
   transferHub: string | null
+  hasTransfers?: boolean
   pricePerPerson: number | null
   priceSource: 'partner-api' | 'yandex-rasp' | 'unavailable'
+  source?: 'tutu-directions' | 'fallback'
   link: string
 }
 
@@ -136,12 +138,15 @@ export type ServerStay = {
   title: string
   type: 'hotel' | 'apartment' | 'hostel' | 'private' | 'other'
   stars: number | null
-  area: 'center' | 'suburb' | 'outside'
-  distanceToCenterKm: number
+  area: 'center' | 'suburb' | 'outside' | 'unknown'
+  distanceToCenterKm: number | null
+  address?: string
   pricePerNight: number | null
-  priceSource: 'partner-api' | 'unavailable'
+  priceSource: 'partner-api' | 'tutu-hotels' | 'unavailable'
   link: string
   dietaryMatches: string[]
+  score?: number | null
+  image?: string | null
 }
 
 export type OffersPayload = {

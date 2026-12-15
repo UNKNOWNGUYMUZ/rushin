@@ -1035,11 +1035,15 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
   const nights = Math.max(1, getTripDayCount(preferences.startDate, preferences.endDate) - 1)
   const guests = Math.max(1, preferences.adults + preferences.children)
   const hotels: HotelCard[] = (offers?.stays ?? []).slice(0, 3).map((stay) => {
-    const areaLabel = stay.area === 'center' ? 'Центр' : stay.area === 'suburb' ? 'Пригород' : 'За городом'
+    const areaLabel = stay.area === 'center' ? 'Центр' : stay.area === 'suburb' ? 'Пригород' : stay.area === 'outside' ? 'За городом' : ''
+    const distanceLabel = areaLabel && stay.distanceToCenterKm !== null
+      ? `${areaLabel} · ${stay.distanceToCenterKm} км до центра`
+      : ''
+    const text = distanceLabel || stay.address || 'Расстояние до центра уточняется'
     const amount = stay.pricePerNight === null ? null : stay.pricePerNight * nights
     return {
       title: stay.title,
-      text: `${areaLabel} · ${stay.distanceToCenterKm} км до центра`,
+      text,
       meta: `${stay.stars ? `${stay.stars}★` : 'Без звёзд'} · ${stay.type}`,
       price: amount === null ? null : formatRubles(amount),
       unit: `за ${formatNightCount(nights)} · ${guests} гост.`,
@@ -1059,7 +1063,7 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
         arrival: ticket.arriveTime,
         arrivalDate: preferences.startDate,
         arrivalStation: ticket.toStation,
-        duration: '',
+        duration: ticket.source === 'tutu-directions' ? 'на Туту' : '',
       }],
     }
   })

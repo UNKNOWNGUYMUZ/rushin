@@ -649,8 +649,16 @@ app.post('/api/offers', async (req, res) => {
     sources: {
       ...context.sources,
       attractions: context.sources?.places ?? 'travel-db',
-      tickets: context.tickets.some((ticket) => ticket.priceSource === 'partner-api') ? 'partner-api' : 'unavailable',
-      stays: context.stays.some((stay) => stay.priceSource === 'partner-api') ? 'partner-api' : 'unavailable',
+      tickets: context.tickets.some((ticket) => ticket.priceSource === 'partner-api')
+        ? 'partner-api'
+        : context.tickets.some((ticket) => ticket.source === 'tutu-directions')
+          ? 'tutu-directions'
+          : 'unavailable',
+      stays: context.stays.some((stay) => stay.priceSource === 'partner-api')
+        ? 'partner-api'
+        : context.stays.some((stay) => stay.priceSource === 'tutu-hotels')
+          ? 'tutu-hotels'
+          : 'unavailable',
       weather: 'climate-estimate',
       events: eventSources.size > 1 ? [...eventSources].filter((item) => item !== 'static').join('+') : 'static',
       ugc: context.ugc.length ? 'ugc' : 'unavailable',
