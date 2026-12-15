@@ -1685,6 +1685,33 @@ function ProfilePage({
   )
 }
 
+const COOKIE_CONSENT_KEY = 'rusin_cookie_consent'
+const AD_SCRIPT_SRC = 'https://emrldtp.cc/NjE2NzU4.js?t=616758'
+
+function injectAdScript() {
+  if (typeof document === 'undefined') return
+  if (document.querySelector('script[data-rusin-ad]')) return
+  const script = document.createElement('script')
+  script.async = true
+  script.setAttribute('data-cmp-ab', '2')
+  script.setAttribute('data-rusin-ad', 'true')
+  script.src = AD_SCRIPT_SRC
+  document.head.appendChild(script)
+}
+
+function readCookieConsent(): 'accepted' | 'rejected' | null {
+  try {
+    const value = localStorage.getItem(COOKIE_CONSENT_KEY)
+    return value === 'accepted' || value === 'rejected' ? value : null
+  } catch {
+    return null
+  }
+}
+
+function saveCookieConsent(value: 'accepted' | 'rejected') {
+  try { localStorage.setItem(COOKIE_CONSENT_KEY, value) } catch { /* storage unavailable */ }
+}
+
 function App() {
   const [screen, setScreen] = useState<Screen>('home')
   const [appState, setAppState] = useState<AppState>(loadAppState)
@@ -1697,6 +1724,7 @@ function App() {
   const [offersNotes, setOffersNotes] = useState<string[]>([])
   const [offersLoading, setOffersLoading] = useState(false)
   const [vkUser, setVkUser] = useState<VkUser | null>(null)
+  const [cookieConsent, setCookieConsent] = useState<'accepted' | 'rejected' | null>(readCookieConsent)
   const activeTrip = appState.trips.find((trip) => trip.id === appState.activeTripId)
   const offerCards = useMemo(() => buildOfferCards(offers, appState.preferences), [offers, appState.preferences])
   const showBottomNav = ['home', 'routes', 'itinerary', 'favorites', 'profile'].includes(screen)
@@ -1705,6 +1733,10 @@ function App() {
   useEffect(() => {
     saveAppState(appState)
   }, [appState])
+
+  useEffect(() => {
+    if (cookieConsent === 'accepted') injectAdScript()
+  }, [cookieConsent])
 
   useEffect(() => {
     if (!backendAvailable || !userEmail) return
@@ -2034,6 +2066,15 @@ function App() {
         active={activeNavScreen}
         onChange={(nextScreen) => nextScreen === 'wizard' ? startPlanning() : setScreen(nextScreen)}
       />}
+      {cookieConsent === null && (
+        <div className="cookie-banner" role="dialog" aria-label="Согласие на использование cookie">
+          <p>Обязательные cookie нужны для работы сервиса. Необязательные cookie для рекламы подключаются только с вашего согласия.</p>
+          <div className="cookie-actions">
+            <button type="button" className="cookie-accept" onClick={() => { saveCookieConsent('accepted'); setCookieConsent('accepted'); injectAdScript() }}>Принять</button>
+            <button type="button" className="cookie-reject" onClick={() => { saveCookieConsent('rejected'); setCookieConsent('rejected') }}>Отклонить</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
