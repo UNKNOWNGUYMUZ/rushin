@@ -91,6 +91,7 @@ export type GeneratedItinerary = {
     distanceLabel?: string
     transportLabel?: string
     stops: Array<{
+      id?: string
       time: string
       title: string
       duration: string
@@ -299,6 +300,7 @@ export function buildPrompt(
     weather: day.weatherNote,
     distanceKm: day.distanceKm,
     stops: day.stops.map((stop) => ({
+      id: stop.attraction.id,
       time: stop.arriveBy,
       title: stop.attraction.title,
       category: stop.attraction.category,
@@ -312,7 +314,7 @@ export function buildPrompt(
     'РўС‹ вЂ” РїР»Р°РЅРёСЂРѕРІС‰РёРє РїСѓС‚РµС€РµСЃС‚РІРёР№ РїРѕ Р РѕСЃСЃРёРё. РЎРѕР±РµСЂРё СЃРІСЏР·РЅС‹Р№ С‡РµР»РѕРІРµС‡РµСЃРєРёР№ РјР°СЂС€СЂСѓС‚ РўРћР›Р¬РљРћ РёР· РїРµСЂРµРґР°РЅРЅС‹С… РЅРёР¶Рµ РѕР±СЉРµРєС‚РѕРІ.',
     'РќРµ РґРѕР±Р°РІР»СЏР№ РјРµСЃС‚Р°, РєРѕС‚РѕСЂС‹С… РЅРµС‚ РІ СЃРїРёСЃРєРµ. РќРµ РІС‹РґСѓРјС‹РІР°Р№ С†РµРЅС‹, С‡Р°СЃС‹ СЂР°Р±РѕС‚С‹ Рё С„Р°РєС‚С‹.',
     'Р’РµСЂРЅРё С‚РѕР»СЊРєРѕ РІР°Р»РёРґРЅС‹Р№ JSON Р±РµР· markdown РїРѕ СЃС…РµРјРµ:',
-    '{"summary": string, "routeTitle": string, "routeSubtitle": string, "days": [{"index": number, "dateLabel": string, "weekdayLabel": string, "title": string, "theme": string, "paceLabel": string, "distanceLabel": string, "transportLabel": string, "stops": [{"time": string, "title": string, "duration": string, "description": string, "transfer": string}]}]}',
+    '{"summary": string, "routeTitle": string, "routeSubtitle": string, "days": [{"index": number, "dateLabel": string, "weekdayLabel": string, "title": string, "theme": string, "paceLabel": string, "distanceLabel": string, "transportLabel": string, "stops": [{"id": string, "time": string, "title": string, "duration": string, "description": string, "transfer": string}]}]}',
     'Р”Р»СЏ РєР°Р¶РґРѕРіРѕ РјРµСЃС‚Р°: Р¶РёРІРѕРµ РїРµСЂСЃРѕРЅР°Р»РёР·РёСЂРѕРІР°РЅРЅРѕРµ РѕРїРёСЃР°РЅРёРµ (1вЂ“2 РїСЂРµРґР»РѕР¶РµРЅРёСЏ), РїРѕС‡РµРјСѓ РѕРЅРѕ РїРѕРґС…РѕРґРёС‚ РёРјРµРЅРЅРѕ СЌС‚РѕРјСѓ РїРѕР»СЊР·РѕРІР°С‚РµР»СЋ, Рё РїСЂР°РєС‚РёС‡РЅС‹Р№ РїРµСЂРµРµР·Рґ РјРµР¶РґСѓ С‚РѕС‡РєР°РјРё.',
     'РЈС‡РёС‚С‹РІР°Р№ РїРѕРіРѕРґСѓ РїРѕ РґРЅСЏРј Рё СЃС‚Р°РІСЊ РѕР±СЉРµРєС‚С‹ РІ РїРѕРјРµС‰РµРЅРёРё РІ РґРѕР¶РґР»РёРІС‹Рµ РґРЅРё.',
     `Р“РѕСЂРѕРґ: ${context.city}. Р”Р°С‚С‹: ${context.startDate} вЂ” ${context.endDate}. Р”РЅРµР№: ${context.days}.`,
@@ -345,17 +347,16 @@ export function mergeItinerary(
     const mlDay = ml.days[dayIndex]
     if (!candidate || !mlDay) return fallbackDay
 
-    const allowedTitles = mlDay.stops.map((stop) => stop.attraction.title.toLowerCase())
-
     const stops = fallbackDay.stops.map((fallbackStop, stopIndex) => {
       const candidateStop = Array.isArray(candidate.stops) ? candidate.stops[stopIndex] : undefined
       if (!candidateStop) return fallbackStop
 
-      const proposedTitle = String(candidateStop.title || '')
-      const grounded = allowedTitles.some((title) => proposedTitle.toLowerCase().includes(title))
-      if (!grounded) return fallbackStop
+      const expectedId = mlDay.stops[stopIndex]?.attraction.id
+      const proposedId = String(candidateStop.id || '')
+      if (!expectedId || proposedId !== expectedId) return fallbackStop
 
       return {
+        id: expectedId,
         time: String(candidateStop.time || fallbackStop.time),
         title: fallbackStop.title,
         duration: String(candidateStop.duration || fallbackStop.duration),
