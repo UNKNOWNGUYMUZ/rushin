@@ -58,7 +58,9 @@ import {
   createTrip,
   generateItinerary,
   fetchOffers,
+  fetchPlaces,
   type OffersPayload,
+  type HomePlace,
   getPartners,
   getPartnerSearchUrl,
   trackPartnerClick,
@@ -82,6 +84,28 @@ const city =
   'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/100_2066_Eastern_Bosphorus_bridge_and_Russky_Island%2C_Vladivostok_%2822203434566%29.jpg/960px-100_2066_Eastern_Bosphorus_bridge_and_Russky_Island_%2822203434566%29.jpg'
 const nature =
   'https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Panorama_of_Lake_Baikal_%28Unsplash%29.jpg/960px-Panorama_of_Lake_Baikal_%28Unsplash%29.jpg'
+
+const CITY_OPTIONS = [
+  'Москва',
+  'Санкт-Петербург',
+  'Казань',
+  'Сочи',
+  'Владивосток',
+  'Калининград',
+  'Екатеринбург',
+  'Новосибирск',
+  'Нижний Новгород',
+  'Самара',
+  'Ростов-на-Дону',
+  'Краснодар',
+  'Уфа',
+  'Иркутск',
+  'Мурманск',
+]
+
+function cardBackground(image: string) {
+  return /^https?:/.test(image) ? `url(${image})` : image
+}
 
 function Brand() {
   return <span className="brand"><span>ИИ</span><i>-</i><span>маршрут</span></span>
@@ -217,9 +241,32 @@ function HomePage({
   const [searchQuery, setSearchQuery] = useState('')
   const [smartResult, setSmartResult] = useState('')
   const [smartLoading, setSmartLoading] = useState(false)
-  const cities = ['Москва', 'Санкт-Петербург', 'Казань', 'Сочи', 'Владивосток', 'Калининград']
+  const [places, setPlaces] = useState<HomePlace[]>([])
+  const [placesLoading, setPlacesLoading] = useState(false)
+  const [placesSource, setPlacesSource] = useState('')
+  const cities = CITY_OPTIONS
   const isPlaceFavorite = (title: string) =>
     favorites.some((favorite) => favorite.category === 'place' && favorite.title === title)
+
+  useEffect(() => {
+    let active = true
+    setPlacesLoading(true)
+    fetchPlaces(selectedCity).then(({ data }) => {
+      if (!active) return
+      const list = data?.places ?? []
+      setPlaces(list)
+      setPlacesSource(
+        data?.sources
+          ? Object.values(data.sources).filter(Boolean).join(', ')
+          : '',
+      )
+      setPlacesLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [selectedCity])
+
   const recommendations = [
     {
       title: 'Владивосток',
@@ -234,6 +281,62 @@ function HomePage({
       category: 'Природа',
       filter: 'Достопримечательность',
       image: nature,
+    },
+    {
+      title: 'Санкт-Петербург',
+      description: 'Северная столица и разводные мосты',
+      category: 'Город',
+      filter: 'Города',
+      image: spb,
+    },
+    {
+      title: 'Казань',
+      description: 'Кремль, Кул-Шариф и набережная',
+      category: 'Город',
+      filter: 'Города',
+      image: 'linear-gradient(135deg, #1f5c77, #56a8b9)',
+    },
+    {
+      title: 'Сочи',
+      description: 'Море, горы и субтропики',
+      category: 'Город',
+      filter: 'Города',
+      image: 'linear-gradient(135deg, #1b6b50, #5fb58a)',
+    },
+    {
+      title: 'Калининград',
+      description: 'Балтика, кирхи и Куршская коса',
+      category: 'Город',
+      filter: 'Города',
+      image: 'linear-gradient(135deg, #2b4c6f, #6a97c4)',
+    },
+    {
+      title: 'Москва',
+      description: 'Кремль, музеи и парки',
+      category: 'Город',
+      filter: 'Города',
+      image: 'linear-gradient(135deg, #6d2c2c, #c06b5a)',
+    },
+    {
+      title: 'Екатеринбург',
+      description: 'Граница Европы и Азии',
+      category: 'Город',
+      filter: 'Города',
+      image: 'linear-gradient(135deg, #3b3b68, #8a7fc4)',
+    },
+    {
+      title: 'Мурманск',
+      description: 'Северное сияние и Арктика',
+      category: 'Природа',
+      filter: 'Достопримечательность',
+      image: 'linear-gradient(135deg, #14324f, #4fa3c7)',
+    },
+    {
+      title: 'Иркутск',
+      description: 'Ворота на Байкал и исторический центр',
+      category: 'Город',
+      filter: 'Города',
+      image: 'linear-gradient(135deg, #4b5e2a, #8fae5a)',
     },
   ].filter((item) => activeCategory === 'Все' || item.filter === activeCategory)
 
@@ -362,7 +465,7 @@ function HomePage({
       </div>
       <div className="recommendations">
         {recommendations.map((item) => (
-          <article className="recommendation" key={item.title} style={{ backgroundImage: `url(${item.image})` }}>
+          <article className="recommendation" key={item.title} style={{ backgroundImage: cardBackground(item.image) }}>
             <button className="recommendation-open" type="button" aria-label={`Составить маршрут: ${item.title}`} onClick={onStart} />
             <span className="glass-tag">{item.category}</span>
             <button
@@ -380,6 +483,30 @@ function HomePage({
           <div className="recommendation-empty">Пока нет рекомендаций в этой категории</div>
         )}
       </div>
+
+      {(activeCategory === 'Все' || activeCategory === 'Достопримечательность') && (
+        <>
+          <div className="section-heading">
+            <h2>Места · {selectedCity}</h2>
+            <button type="button" onClick={onStart}>Маршрут <ArrowRight size={12} /></button>
+          </div>
+          <div className="places-grid">
+            {places.map((place) => (
+              <button className="place-card" type="button" key={place.id} onClick={onStart}>
+                <span className="place-card-category">{place.category}</span>
+                <strong>{place.title}</strong>
+              </button>
+            ))}
+            {placesLoading && places.length === 0 && (
+              <div className="recommendation-empty">Загружаем места…</div>
+            )}
+            {!placesLoading && places.length === 0 && (
+              <div className="recommendation-empty">Для этого города места пока не загружены</div>
+            )}
+          </div>
+          {placesSource && <small className="places-note">Источники: {placesSource}</small>}
+        </>
+      )}
     </main>
   )
 }
@@ -413,7 +540,7 @@ function Wizard({
   const swipeFiredRef = useRef(false)
   const [swipeX, setSwipeX] = useState(0)
   const [swiping, setSwiping] = useState(false)
-  const cities = ['Москва', 'Санкт-Петербург', 'Казань', 'Сочи', 'Владивосток', 'Калининград']
+  const cities = CITY_OPTIONS
   const {
     city,
     startDate,

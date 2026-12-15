@@ -2431,3 +2431,39 @@
   .bottom-nav,
   .offers-header { display: none !important; }
 }
+
+.places-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.place-card {
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  padding: 12px 14px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  min-height: 74px;
+}
+.place-card-category {
+  color: #53636d;
+  font: 300 9px/13px "Unbounded", sans-serif;
+  text-transform: uppercase;
+}
+.place-card strong {
+  color: #1d2a31;
+  font: 400 13px/18px "Unbounded", sans-serif;
+}
+.places-note {
+  display: block;
+  color: #626262;
+  font: 300 9px/13px "Unbounded", sans-serif;
+  margin: 6px 0 8px;
+}
+@media (min-width: 720px) {
+  .places-grid { grid-template-columns: repeat(3, 1fr); }
+}

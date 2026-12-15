@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { existsSync } from 'node:fs'
-import { collectContext, type TripPreferencesInput } from './dataLayer.js'
+import { collectCityPlaces, collectContext, type TripPreferencesInput } from './dataLayer.js'
 import { runMl, type HistoryTrip } from './mlLayer.js'
 import {
   buildBudget,
@@ -638,18 +638,36 @@ app.post('/api/offers', async (req, res) => {
   const context = await collectContext(preferences)
   const ml = runMl(context, preferences, loadHistory())
 
+  const eventSources = new Set<string>(['static'])
+  if (context.events.some((event) => event.provider === 'culture')) eventSources.add('culture.ru')
+  if (context.events.some((event) => event.provider === 'proculture')) eventSources.add('proculture')
+
   res.json({
     tickets: ml.tickets,
     stays: ml.stays,
     notes: ml.contextNotes,
     sources: {
-      attractions: 'travel-db',
+      ...context.sources,
+      attractions: context.sources?.places ?? 'travel-db',
       tickets: context.tickets.some((ticket) => ticket.priceSource === 'partner-api') ? 'partner-api' : 'unavailable',
       stays: context.stays.some((stay) => stay.priceSource === 'partner-api') ? 'partner-api' : 'unavailable',
-      weather: 'open-data',
-      events: 'open-data',
+      weather: 'climate-estimate',
+      events: eventSources.size > 1 ? [...eventSources].filter((item) => item !== 'static').join('+') : 'static',
       ugc: context.ugc.length ? 'ugc' : 'unavailable',
     },
+  })
+})
+
+app.get('/api/places', async (req, res) => {
+  const city = typeof req.query.city === 'string' && req.query.city.trim()
+    ? req.query.city.trim()
+    : 'Санкт-Петербург'
+  const result = await collectCityPlaces(city)
+  res.json({
+    city,
+    places: result.places.slice(0, 60),
+    sources: result.sources,
+    notes: result.notes,
   })
 })
 

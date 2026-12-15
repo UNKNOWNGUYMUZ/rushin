@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { enrichContext } from './providers/index.js'
+import { enrichContext, enrichPlaces } from './providers/index.js'
 
 export type TripPreferencesInput = {
   city?: unknown
@@ -31,7 +31,7 @@ export type Attraction = {
   durationMin: number
   indoor: boolean
   accessibility: 'full' | 'partial' | 'none' | 'unknown'
-  provider?: 'static' | 'wikidata' | 'osm'
+  provider?: 'static' | 'wikidata' | 'osm' | 'goskatalog' | 'egrokn'
   sourceUrl?: string
   fetchedAt?: string
 }
@@ -58,7 +58,7 @@ export type CityEvent = {
   category: string
   startDate: string
   endDate: string
-  provider?: 'static' | 'culture'
+  provider?: 'static' | 'culture' | 'proculture'
   sourceUrl?: string
   fetchedAt?: string
 }
@@ -379,6 +379,26 @@ export async function collectContext(preferences: TripPreferencesInput): Promise
     unavailable,
     sources: enrichment.sources,
   }
+}
+
+export async function collectCityPlaces(city: string): Promise<{
+  places: Attraction[]
+  sources: Record<string, string>
+  notes: string[]
+}> {
+  const catalog = CITY_CATALOG[city] ?? []
+  const enrichment = await enrichPlaces(city)
+  const places = [...catalog]
+  const seen = new Set(places.map((item) => item.title.toLowerCase()))
+  for (const place of enrichment.places) {
+    const key = place.title.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    places.push(place)
+  }
+  const notes = [...enrichment.notes]
+  if (!catalog.length) notes.push('для этого города нет проверенного локального каталога мест')
+  return { places, sources: enrichment.sources, notes }
 }
 
 export function offerBoardId() {

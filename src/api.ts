@@ -151,11 +151,28 @@ export type OffersPayload = {
   sources?: Record<string, string>
 }
 
+export type HomePlace = {
+  id: string
+  city: string
+  title: string
+  category: string
+  provider?: string
+}
+
 export async function fetchOffers(preferences: TripPreferences) {
   return request<OffersPayload>('/api/offers', {
     method: 'POST',
     body: JSON.stringify({ preferences }),
   })
+}
+
+export async function fetchPlaces(city: string) {
+  return request<{
+    city: string
+    places: HomePlace[]
+    sources?: Record<string, string>
+    notes?: string[]
+  }>(`/api/places?city=${encodeURIComponent(city)}`)
 }
 
 export type Partner = {
