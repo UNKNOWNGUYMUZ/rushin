@@ -127,9 +127,10 @@ export type ServerTicket = {
   transferMinutes: number | null
   transferHub: string | null
   hasTransfers?: boolean
+  durationMinutes?: number | null
   pricePerPerson: number | null
-  priceSource: 'partner-api' | 'yandex-rasp' | 'unavailable'
-  source?: 'tutu-directions' | 'fallback'
+  priceSource: 'partner-api' | 'yandex-rasp' | 'travelpayouts' | 'unavailable'
+  source?: 'tutu-directions' | 'travelpayouts' | 'fallback'
   link: string
 }
 

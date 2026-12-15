@@ -170,6 +170,15 @@ function formatRubles(amount: number) {
   return `${new Intl.NumberFormat('ru-RU').format(amount)} ₽`
 }
 
+function formatDurationShort(minutes: number | null | undefined) {
+  if (!minutes || minutes <= 0) return ''
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours && rest) return `${hours} ч ${rest} м`
+  if (hours) return `${hours} ч`
+  return `${rest} м`
+}
+
 
 function formatGuestCount(adults: number, children: number) {
   const people = adults + children
@@ -1052,6 +1061,9 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
   })
   const tickets: TicketCard[] = (offers?.tickets ?? []).slice(0, 3).map((ticket) => {
     const amount = ticket.pricePerPerson === null ? null : ticket.pricePerPerson * guests
+    const duration = ticket.source === 'travelpayouts'
+      ? formatDurationShort(ticket.durationMinutes)
+      : ticket.source === 'tutu-directions' ? 'на Туту' : ''
     return {
       title: ticket.title,
       price: amount === null ? null : formatRubles(amount),
@@ -1063,7 +1075,7 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
         arrival: ticket.arriveTime,
         arrivalDate: preferences.startDate,
         arrivalStation: ticket.toStation,
-        duration: ticket.source === 'tutu-directions' ? 'на Туту' : '',
+        duration,
       }],
     }
   })

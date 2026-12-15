@@ -641,6 +641,10 @@ app.post('/api/offers', async (req, res) => {
   const eventSources = new Set<string>(['static'])
   if (context.events.some((event) => event.provider === 'culture')) eventSources.add('culture.ru')
   if (context.events.some((event) => event.provider === 'proculture')) eventSources.add('proculture')
+  const ticketSources = new Set<string>()
+  if (context.tickets.some((ticket) => ticket.priceSource === 'partner-api')) ticketSources.add('partner-api')
+  if (context.tickets.some((ticket) => ticket.source === 'travelpayouts')) ticketSources.add('travelpayouts')
+  if (context.tickets.some((ticket) => ticket.source === 'tutu-directions')) ticketSources.add('tutu-directions')
 
   res.json({
     tickets: ml.tickets,
@@ -649,11 +653,7 @@ app.post('/api/offers', async (req, res) => {
     sources: {
       ...context.sources,
       attractions: context.sources?.places ?? 'travel-db',
-      tickets: context.tickets.some((ticket) => ticket.priceSource === 'partner-api')
-        ? 'partner-api'
-        : context.tickets.some((ticket) => ticket.source === 'tutu-directions')
-          ? 'tutu-directions'
-          : 'unavailable',
+      tickets: ticketSources.size ? [...ticketSources].join('+') : 'unavailable',
       stays: context.stays.some((stay) => stay.priceSource === 'partner-api')
         ? 'partner-api'
         : context.stays.some((stay) => stay.priceSource === 'tutu-hotels')

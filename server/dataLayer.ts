@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { enrichContext, enrichPlaces } from './providers/index.js'
+import { buildAviasalesLink, fetchTravelpayoutsFlights } from './providers/travelpayouts.js'
 import {
   getTutuBusDirection,
   getTutuHotels,
@@ -80,9 +81,10 @@ export type TransportOffer = {
   transferMinutes: number | null
   transferHub: string | null
   hasTransfers?: boolean
+  durationMinutes?: number | null
   pricePerPerson: number | null
-  priceSource: 'partner-api' | 'yandex-rasp' | 'unavailable'
-  source?: 'tutu-directions' | 'fallback'
+  priceSource: 'partner-api' | 'yandex-rasp' | 'travelpayouts' | 'unavailable'
+  source?: 'tutu-directions' | 'travelpayouts' | 'fallback'
   link: string
 }
 
@@ -239,76 +241,120 @@ function tutuLink() {
   return process.env.TUTU_AFFILIATE_URL || 'https://www.tutu.ru/'
 }
 
-function buildTickets(city: string, origin: string): TransportOffer[] {
+async function buildTickets(
+  city: string,
+  origin: string,
+  startDate: string,
+): Promise<{ tickets: TransportOffer[]; notes: string[] }> {
   const link = tutuLink()
+  const notes: string[] = []
   const tickets: TransportOffer[] = []
   const sameCity = normalizeCityName(origin) === normalizeCityName(city)
   if (sameCity) {
-    return [{
-      id: 'local-no-ticket',
-      mode: 'suburban',
-      title: `Билет между городами не требуется · ${city}`,
-      fromStation: city,
-      toStation: city,
-      departTime: '—',
-      arriveTime: '—',
-      transferMinutes: null,
-      transferHub: null,
-      hasTransfers: false,
-      pricePerPerson: 0,
-      priceSource: 'unavailable',
-      source: 'fallback',
-      link,
-    }]
-  }
-  {
-    const rail = getTutuRailDirections(origin, city)
-    const direct = rail.filter((direction) => !direction.hasTransfers)
-    const transfer = rail.find((direction) => direction.hasTransfers)
-    const bus = getTutuBusDirection(origin, city)
-    const addTrain = (route: (typeof rail)[number], hasTransfers: boolean) => {
-      const title = hasTransfers
-        ? `Поезд с пересадкой · ${origin} → ${city}`
-        : `Поезд · ${route.fromStation} → ${route.toStation}`
-      tickets.push({
-        id: `tutu-train-${route.fromCode}-${route.toCode}-${hasTransfers ? 'transfer' : 'direct'}`,
-        mode: 'train',
-        title,
-        fromStation: route.fromStation,
-        toStation: route.toStation,
-        departTime: '—',
-        arriveTime: '—',
-        transferMinutes: null,
-        transferHub: null,
-        hasTransfers,
-        pricePerPerson: null,
-        priceSource: 'unavailable',
-        source: 'tutu-directions',
-        link,
-      })
-    }
-    if (direct[0]) addTrain(direct[0], false)
-    if (transfer) addTrain(transfer, true)
-    if (bus) {
-      tickets.push({
-        id: `tutu-bus-${bus.fromId}-${bus.toId}`,
-        mode: 'bus',
-        title: `Автобус · ${origin} → ${city}`,
-        fromStation: bus.fromStation,
-        toStation: bus.toStation,
+    return {
+      tickets: [{
+        id: 'local-no-ticket',
+        mode: 'suburban',
+        title: `Билет между городами не требуется · ${city}`,
+        fromStation: city,
+        toStation: city,
         departTime: '—',
         arriveTime: '—',
         transferMinutes: null,
         transferHub: null,
         hasTransfers: false,
-        pricePerPerson: null,
+        pricePerPerson: 0,
         priceSource: 'unavailable',
-        source: 'tutu-directions',
+        source: 'fallback',
         link,
-      })
+      }],
+      notes,
     }
-    if (direct[1]) addTrain(direct[1], false)
   }
+
+  const flightLookup = await fetchTravelpayoutsFlights(origin, city, startDate)
+  if (flightLookup.note) notes.push(flightLookup.note)
+  const flightTickets: TransportOffer[] = flightLookup.flights.map((flight) => {
+    const originAirport = flight.originAirport || flight.origin
+    const destinationAirport = flight.destinationAirport || flight.destination
+    const transferLabel = flight.transfers === 0
+      ? 'прямой'
+      : flight.transfers === 1
+        ? '1 пересадка'
+        : `${flight.transfers} пересадки`
+    const departTime = flight.departureAt.length >= 16 ? flight.departureAt.slice(11, 16) : '—'
+    return {
+      id: `travelpayouts-${flight.airline}-${flight.flightNumber}-${flight.departureAt}`,
+      mode: 'plane',
+      title: `Самолёт · ${flight.airline} ${flight.flightNumber} · ${transferLabel}`,
+      fromStation: `${origin}, ${originAirport}`,
+      toStation: `${city}, ${destinationAirport}`,
+      departTime,
+      arriveTime: '—',
+      transferMinutes: null,
+      transferHub: null,
+      hasTransfers: flight.transfers > 0,
+      durationMinutes: flight.durationMinutes,
+      pricePerPerson: flight.price,
+      priceSource: 'travelpayouts',
+      source: 'travelpayouts',
+      link: buildAviasalesLink(flight.link),
+    }
+  })
+  if (flightTickets.length) {
+    notes.push('цены авиабилетов — из кэша Travelpayouts (за одного пассажира в одну сторону), проверяйте при покупке')
+    tickets.push(flightTickets[0])
+  }
+
+  const rail = getTutuRailDirections(origin, city)
+  const direct = rail.filter((direction) => !direction.hasTransfers)
+  const transfer = rail.find((direction) => direction.hasTransfers)
+  const bus = getTutuBusDirection(origin, city)
+  const addTrain = (route: (typeof rail)[number], hasTransfers: boolean) => {
+    const title = hasTransfers
+      ? `Поезд с пересадкой · ${origin} → ${city}`
+      : `Поезд · ${route.fromStation} → ${route.toStation}`
+    tickets.push({
+      id: `tutu-train-${route.fromCode}-${route.toCode}-${hasTransfers ? 'transfer' : 'direct'}`,
+      mode: 'train',
+      title,
+      fromStation: route.fromStation,
+      toStation: route.toStation,
+      departTime: '—',
+      arriveTime: '—',
+      transferMinutes: null,
+      transferHub: null,
+      hasTransfers,
+      pricePerPerson: null,
+      priceSource: 'unavailable',
+      source: 'tutu-directions',
+      link,
+    })
+  }
+  if (direct[0]) addTrain(direct[0], false)
+  if (bus) {
+    tickets.push({
+      id: `tutu-bus-${bus.fromId}-${bus.toId}`,
+      mode: 'bus',
+      title: `Автобус · ${origin} → ${city}`,
+      fromStation: bus.fromStation,
+      toStation: bus.toStation,
+      departTime: '—',
+      arriveTime: '—',
+      transferMinutes: null,
+      transferHub: null,
+      hasTransfers: false,
+      pricePerPerson: null,
+      priceSource: 'unavailable',
+      source: 'tutu-directions',
+      link,
+    })
+  }
+  if (transfer) addTrain(transfer, true)
+  if (direct[1]) addTrain(direct[1], false)
+  if (flightTickets[1]) tickets.push(flightTickets[1])
+  if (flightTickets[2]) tickets.push(flightTickets[2])
+
   if (!tickets.length) {
     tickets.push({
       id: 'tutu-fallback',
@@ -327,7 +373,7 @@ function buildTickets(city: string, origin: string): TransportOffer[] {
       link,
     })
   }
-  return tickets
+  return { tickets, notes }
 }
 
 function stayType(category: string): StayOffer['type'] {
@@ -421,14 +467,15 @@ export async function collectContext(preferences: TripPreferencesInput): Promise
     mergedAttractions.push(place)
   }
 
-  const tickets = buildTickets(city, origin)
+  const ticketResult = await buildTickets(city, origin, startDate)
+  const tickets = ticketResult.tickets
+  unavailable.push(...ticketResult.notes)
   const stays = buildStays(city)
-  if (tickets.every((ticket) => ticket.priceSource === 'unavailable' && ticket.pricePerPerson === null)) {
-    if (tickets.some((ticket) => ticket.source === 'tutu-directions')) {
-      unavailable.push('цены на билеты не подключены — показаны направления поездов и автобусов из выгрузки Tutu, расписание и стоимость уточняйте на Туту')
-    } else {
-      unavailable.push('цены на билеты не подключены — партнёрский API недоступен')
-    }
+  const tutuTickets = tickets.filter((ticket) => ticket.source === 'tutu-directions')
+  if (tutuTickets.length && tutuTickets.every((ticket) => ticket.priceSource === 'unavailable' && ticket.pricePerPerson === null)) {
+    unavailable.push('цены на поезда и автобусы не подключены — показаны направления из выгрузки Tutu, расписание и стоимость уточняйте на Туту')
+  } else if (tickets.every((ticket) => ticket.priceSource === 'unavailable' && ticket.pricePerPerson === null)) {
+    unavailable.push('цены на билеты не подключены — партнёрский API недоступен')
   }
   if (stays.every((stay) => stay.priceSource === 'unavailable')) {
     unavailable.push('цены на жильё не подключены — партнёрский API недоступен')

@@ -268,7 +268,7 @@ export function pickOffers(
 
   const tickets = [...context.tickets].slice(0, 3)
   if (tickets.some((ticket) => ticket.transferMinutes || ticket.hasTransfers)) {
-    notes.push('в подборке есть билет с пересадкой — время и место пересадки уточняйте на Туту')
+    notes.push('в подборке есть билет с пересадкой — время и место пересадки уточняйте на сайте партнёра')
   }
 
   const scoredStays = context.stays
