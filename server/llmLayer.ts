@@ -128,6 +128,14 @@ export function buildRiskNotes(context: DataContext, preferences: TripPreference
   const hasOfficialFeed = Boolean(process.env.RISK_FEED_URL)
   const city = context.city
   const rainDays = context.weather.filter((day) => day.condition === 'rain' || day.condition === 'snow')
+  const isClimate = context.weather.length > 0 && context.weather.every((day) => day.kind === 'climate')
+  if (isClimate) {
+    notes.push({
+      level: 'info',
+      title: 'Погода указана как климатическая оценка',
+      text: 'До даты поездки больше 15 дней, точный прогноз пока недоступен. Показана оценка по сезону, а не прогноз.',
+    })
+  }
 
   notes.push({
     level: 'info',
@@ -138,8 +146,12 @@ export function buildRiskNotes(context: DataContext, preferences: TripPreference
   if (rainDays.length) {
     notes.push({
       level: 'warning',
-      title: `РћСЃР°РґРєРё РІ ${rainDays.length} РёР· ${context.weather.length} РґРЅРµР№`,
-      text: `Р’ ${city} РЅР° РІС‹Р±СЂР°РЅРЅС‹Рµ РґР°С‚С‹ РѕР¶РёРґР°СЋС‚СЃСЏ РґРѕР¶РґСЊ РёР»Рё СЃРЅРµРі. Р—Р°Р»РѕР¶РёС‚Рµ Р·Р°РїР°СЃ РІСЂРµРјРµРЅРё Рё РґРµСЂР¶РёС‚Рµ РІ РїР»Р°РЅРµ РїРѕРјРµС‰РµРЅРёСЏ: РјСѓР·РµРё, СЃРѕР±РѕСЂС‹, РіР°Р»РµСЂРµРё.`,
+      title: isClimate
+        ? `Климатически возможны осадки в ${rainDays.length} из ${context.weather.length} дней (оценка)`
+        : `Осадки в ${rainDays.length} из ${context.weather.length} дней`,
+      text: isClimate
+        ? `В ${city} на выбранные даты по климатическим данным возможны дождь или снег. Это оценка, а не прогноз: заложите запас времени и держите в плане помещения.`
+        : `В ${city} на выбранные даты прогнозируются дождь или снег. Заложите запас времени и держите в плане помещения.`,
     })
   }
 

@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildBudget, mergeItinerary } from '../server/llmLayer.ts'
 import { rankAttractions } from '../server/mlLayer.ts'
+import { isForecastAvailable, mapWeatherCode } from '../server/providers/weather.ts'
 
 const hermitage = {
   id: 'spb-hermitage',
@@ -172,4 +173,20 @@ test('buildBudget marks food as estimate and unknown prices as null', () => {
 test('rankAttractions ranks interest-matching object higher', () => {
   const { ranked } = rankAttractions(context as never, preferences as never, [])
   assert.equal(ranked[0].attraction.id, 'spb-hermitage')
+})
+
+test('mapWeatherCode maps precipitation and extremes correctly', () => {
+  assert.equal(mapWeatherCode(0, 20), 'sunny')
+  assert.equal(mapWeatherCode(3, 15), 'cloudy')
+  assert.equal(mapWeatherCode(61, 10), 'rain')
+  assert.equal(mapWeatherCode(71, -5), 'snow')
+  assert.equal(mapWeatherCode(0, -10), 'frost')
+  assert.equal(mapWeatherCode(1, 32), 'heat')
+})
+
+test('isForecastAvailable is true only within open-meteo horizon', () => {
+  const inTwoDays = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)
+  const inSixtyDays = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10)
+  assert.equal(isForecastAvailable(inTwoDays), true)
+  assert.equal(isForecastAvailable(inSixtyDays), false)
 })
