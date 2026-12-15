@@ -74,13 +74,10 @@ export type GeneratedRoute = {
   }>
   budget?: {
     total: number
-    currency?: 'RUB'
     tickets: number | null
     stays: number | null
     attractions: number
     food: number
-    foodIsEstimate?: boolean
-    transport?: number | null
     note: string
   }
 }

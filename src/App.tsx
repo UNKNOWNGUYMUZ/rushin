@@ -60,8 +60,6 @@ import {
   fetchOffers,
   type OffersPayload,
   getPartners,
-  fetchAlerts,
-  type AlertsPayload,
   getPartnerSearchUrl,
   trackPartnerClick,
   type Partner,
@@ -1111,35 +1109,18 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
   const offlineKey = `rusin-offline-itinerary:${trip.id}`
   const [offlineSaved, setOfflineSaved] = useState(() => localStorage.getItem(offlineKey) !== null)
   const [selectedDay, setSelectedDay] = useState(1)
-  const [alerts, setAlerts] = useState<AlertsPayload | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    void fetchAlerts(preferences.city, preferences.startDate, preferences.endDate).then((result) => {
-      if (cancelled) return
-      setAlerts(result.data ?? {
-        alerts: [],
-        status: 'unavailable',
-        source: null,
-        checkedAt: new Date().toISOString(),
-        note: 'Официальные источники предупреждений недоступны. Отсутствие данных не означает безопасность.',
-      })
-    })
-    return () => { cancelled = true }
-  }, [preferences.city, preferences.startDate, preferences.endDate])
   const tripDays = getTripDayCount(preferences.startDate, preferences.endDate)
   const guestCount = preferences.adults + preferences.children
   const dailyLimit = preferences.dailyBudget * guestCount
 
-  const serverBudget = trip.generatedRoute?.budget
-  const hotelPrice = serverBudget ? (serverBudget.stays ?? 0) : (selectedHotel?.amount ?? 0)
-  const ticketPrice = serverBudget ? (serverBudget.tickets ?? 0) : (selectedTicket?.amount ?? 0)
-  const foodBudget = serverBudget?.food ?? 0
-  const museumsBudget = serverBudget?.attractions ?? 0
-  const transportBudget = serverBudget?.transport ?? null
-  const foodIsEstimate = serverBudget?.foodIsEstimate ?? true
-  const staysKnown = serverBudget ? serverBudget.stays !== null : Boolean(selectedHotel && selectedHotel.amount !== null)
-  const ticketsKnown = serverBudget ? serverBudget.tickets !== null : Boolean(selectedTicket && selectedTicket.amount !== null)
-  const cityBudget = foodBudget + museumsBudget + (transportBudget ?? 0)
+  const excursionPrice = 0
+  const hotelPrice = selectedHotel?.amount ?? 0
+  const ticketPrice = selectedTicket?.amount ?? 0
+  const costScale = guestCount / 2 * tripDays / 4
+  const foodBudget = Math.round(18000 * costScale)
+  const museumsBudget = Math.round(6000 * costScale)
+  const transportBudget = Math.round(1000 * costScale)
+  const cityBudget = foodBudget + museumsBudget + transportBudget + excursionPrice
   const travelBudget = hotelPrice + ticketPrice
   const tripBudget = cityBudget + travelBudget
   const budgetRemainder = dailyLimit * tripDays - cityBudget
@@ -1389,13 +1370,11 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
       </section>
       <section className="itinerary-budget">
         <h2>Бюджет</h2>
-        <div className="budget-line"><span>Жильё</span><b>{staysKnown ? formatRubles(hotelPrice) : 'не включено — цена не подтверждена'}</b></div>
-        <div className="budget-line"><span>Билеты</span><b>{ticketsKnown ? formatRubles(ticketPrice) : 'не включено — цена не подтверждена'}</b></div>
-        <div className="budget-line"><span>Достопримечательности</span><b>{formatRubles(museumsBudget)}</b></div>
-        <div className="budget-line"><span>Питание{foodIsEstimate ? ' (оценка)' : ''}</span><b>{formatRubles(foodBudget)}</b></div>
-        <div className="budget-line"><span>Местный транспорт</span><b>{transportBudget === null ? 'не включено — источник не подключён' : formatRubles(transportBudget)}</b></div>
+        <div className="budget-line"><span>В городе · еда, музеи, экскурсия и транспорт</span><b>{formatRubles(cityBudget)}</b></div>
+        <p>Оценка для {guestCount} путешественников: еда {formatRubles(foodBudget)}, музеи {formatRubles(museumsBudget)}, транспорт {formatRubles(transportBudget)}.</p>
+        <div className="budget-line"><span>Отель + дорога · отдельно</span><b>{formatRubles(travelBudget)}</b></div>
         <div className="budget-divider" />
-        <div className="budget-line total"><span>Итого по учтённым статьям</span><b>{formatRubles(tripBudget)}</b></div>
+        <div className="budget-line total"><span>Вся поездка · оценка</span><b>{formatRubles(tripBudget)}</b></div>
         <p>{budgetRemainder >= 0
           ? `В лимите на весь маршрут остаётся ${formatRubles(budgetRemainder)}.`
           : `Оценка превышает лимит на ${formatRubles(Math.abs(budgetRemainder))}.`}</p>
@@ -1409,20 +1388,17 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
         <small>Погодный API не подключён</small>
       </section>
       <section className="itinerary-info-card safety-card">
-        <div className="safety-heading"><ShieldAlert size={20} /><span>{alerts?.alerts.length ? 'Официальные предупреждения' : 'Официальные предупреждения не подключены'}</span></div>
-        <h2>{alerts?.alerts.length ? 'Актуальные предупреждения' : 'Данных об угрозах нет'}</h2>
-        <p>{alerts?.note ?? 'Загружаем статус официальных источников…'}</p>
-        {(alerts?.alerts ?? []).map((item, index) => (
-          <p key={index}><strong>{item.title}</strong> {item.text}</p>
-        ))}
+        <div className="safety-heading"><ShieldAlert size={20} /><span>Демонстрационный пример · не актуальное оповещение</span></div>
+        <h2>Возможная угроза БПЛА</h2>
+        <p>В реальном приложении здесь будут актуальные официальные уведомления. Если получите оповещение, приостановите прогулку и следуйте указаниям служб; в помещении держитесь подальше от окон.</p>
         <div className="info-divider" />
-        <small>{alerts?.checkedAt ? `Проверено: ${new Date(alerts.checkedAt).toLocaleString('ru-RU')}` : 'Источник оповещений пока не подключён'}</small>
+        <small>Источник оповещений пока не подключён</small>
       </section>
       <section className="take-itinerary">
         <h2>Возьмите маршрут<br />с собой</h2>
         <p>Два способа держать план под рукой. Выберите действие — ничего ещё не скачано.</p>
         <button className="download-action" type="button" onClick={() => window.print()}><Download size={20} />Скачать PDF</button>
-        <small>Откроется окно печати — выберите «Сохранить как PDF». Экспортируется сохранённая версия маршрута.</small>
+        <small>Экспорт в отдельный файл: расписание и заметки. Не сохраняет маршрут в профиле.</small>
         <button className="offline-action" type="button" onClick={shareItinerary}>
           <Map size={20} />Поделиться маршрутом
         </button>
@@ -1439,13 +1415,10 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
           <div><strong>Профиль → Мои маршруты</strong><small>{offlineSaved ? 'Маршрут сохранён офлайн на этом устройстве.' : 'Здесь будет доступен маршрут после сохранения офлайн.'}</small></div>
         </div>
       </section>
-      <div className="print-header">
-        <strong>Русин · маршрут {preferences.city}</strong>
-        <span>Сформировано: {new Date(trip.createdAt).toLocaleDateString('ru-RU')}</span>
-      </div>
     </main>
   )
 }
+
 function RoutesPage({
   onOpen,
   onBack,
@@ -1688,33 +1661,6 @@ function ProfilePage({
   )
 }
 
-const COOKIE_CONSENT_KEY = 'rusin_cookie_consent'
-const AD_SCRIPT_SRC = 'https://emrldtp.cc/NjE2NzU4.js?t=616758'
-
-function injectAdScript() {
-  if (typeof document === 'undefined') return
-  if (document.querySelector('script[data-rusin-ad]')) return
-  const script = document.createElement('script')
-  script.async = true
-  script.setAttribute('data-cmp-ab', '2')
-  script.setAttribute('data-rusin-ad', 'true')
-  script.src = AD_SCRIPT_SRC
-  document.head.appendChild(script)
-}
-
-function readCookieConsent(): 'accepted' | 'rejected' | null {
-  try {
-    const value = localStorage.getItem(COOKIE_CONSENT_KEY)
-    return value === 'accepted' || value === 'rejected' ? value : null
-  } catch {
-    return null
-  }
-}
-
-function saveCookieConsent(value: 'accepted' | 'rejected') {
-  try { localStorage.setItem(COOKIE_CONSENT_KEY, value) } catch { /* storage unavailable */ }
-}
-
 function App() {
   const [screen, setScreen] = useState<Screen>('home')
   const [appState, setAppState] = useState<AppState>(loadAppState)
@@ -1727,7 +1673,6 @@ function App() {
   const [offersNotes, setOffersNotes] = useState<string[]>([])
   const [offersLoading, setOffersLoading] = useState(false)
   const [vkUser, setVkUser] = useState<VkUser | null>(null)
-  const [cookieConsent, setCookieConsent] = useState<'accepted' | 'rejected' | null>(readCookieConsent)
   const activeTrip = appState.trips.find((trip) => trip.id === appState.activeTripId)
   const offerCards = useMemo(() => buildOfferCards(offers, appState.preferences), [offers, appState.preferences])
   const showBottomNav = ['home', 'routes', 'itinerary', 'favorites', 'profile'].includes(screen)
@@ -1736,10 +1681,6 @@ function App() {
   useEffect(() => {
     saveAppState(appState)
   }, [appState])
-
-  useEffect(() => {
-    if (cookieConsent === 'accepted') injectAdScript()
-  }, [cookieConsent])
 
   useEffect(() => {
     if (!backendAvailable || !userEmail) return
@@ -2069,15 +2010,6 @@ function App() {
         active={activeNavScreen}
         onChange={(nextScreen) => nextScreen === 'wizard' ? startPlanning() : setScreen(nextScreen)}
       />}
-      {cookieConsent === null && (
-        <div className="cookie-banner" role="dialog" aria-label="Согласие на использование cookie">
-          <p>Обязательные cookie нужны для работы сервиса. Необязательные cookie для рекламы подключаются только с вашего согласия.</p>
-          <div className="cookie-actions">
-            <button type="button" className="cookie-accept" onClick={() => { saveCookieConsent('accepted'); setCookieConsent('accepted'); injectAdScript() }}>Принять</button>
-            <button type="button" className="cookie-reject" onClick={() => { saveCookieConsent('rejected'); setCookieConsent('rejected') }}>Отклонить</button>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

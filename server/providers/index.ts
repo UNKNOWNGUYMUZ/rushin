@@ -1,13 +1,11 @@
-import type { Attraction, CityEvent, WeatherDay } from '../dataLayer.js'
+import type { Attraction, CityEvent } from '../dataLayer.js'
 import { fetchCultureEvents } from './culture.js'
 import { fetchNominatimPlaces } from './nominatim.js'
-import { fetchWeatherForecast } from './weather.js'
 import { fetchWikidataPlaces } from './wikidata.js'
 
 export type EnrichmentResult = {
   places: Attraction[]
   events: CityEvent[]
-  weather: WeatherDay[]
   notes: string[]
   sources: Record<string, string>
 }
@@ -66,21 +64,11 @@ export async function enrichContext(
     return [] as CityEvent[]
   })
 
-  const weatherPromise = center
-    ? fetchWeatherForecast(center, startDate, endDate).catch((error: unknown) => {
-        console.error('weather provider failed', error)
-        notes.push('погодный сервис недоступен — показана климатическая оценка')
-        return [] as WeatherDay[]
-      })
-    : Promise.resolve([] as WeatherDay[])
-
-  const [places, events, weatherResult] = await Promise.all([placesPromise, eventsPromise, weatherPromise])
-  const weather = weatherResult ?? []
+  const [places, events] = await Promise.all([placesPromise, eventsPromise])
 
   if (places.length) sources.places = places[0].provider === 'wikidata' ? 'wikidata' : 'openstreetmap'
   if (events.length) sources.events = 'culture.ru'
   else notes.push('Culture.RU: подходящих событий по городу не найдено')
-  if (weather.length) sources.weather = 'open-meteo'
 
-  return { places, events, weather, notes, sources }
+  return { places, events, notes, sources }
 }

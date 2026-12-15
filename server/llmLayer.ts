@@ -69,13 +69,10 @@ export type TransferInfo = {
 
 export type BudgetBreakdown = {
   total: number
-  currency: 'RUB'
   tickets: number | null
   stays: number | null
   attractions: number
   food: number
-  foodIsEstimate: boolean
-  transport: number | null
   note: string
 }
 
@@ -94,7 +91,6 @@ export type GeneratedItinerary = {
     distanceLabel?: string
     transportLabel?: string
     stops: Array<{
-      id?: string
       time: string
       title: string
       duration: string
@@ -128,14 +124,6 @@ export function buildRiskNotes(context: DataContext, preferences: TripPreference
   const hasOfficialFeed = Boolean(process.env.RISK_FEED_URL)
   const city = context.city
   const rainDays = context.weather.filter((day) => day.condition === 'rain' || day.condition === 'snow')
-  const isClimate = context.weather.length > 0 && context.weather.every((day) => day.kind === 'climate')
-  if (isClimate) {
-    notes.push({
-      level: 'info',
-      title: 'Погода указана как климатическая оценка',
-      text: 'До даты поездки больше 15 дней, точный прогноз пока недоступен. Показана оценка по сезону, а не прогноз.',
-    })
-  }
 
   notes.push({
     level: 'info',
@@ -146,12 +134,8 @@ export function buildRiskNotes(context: DataContext, preferences: TripPreference
   if (rainDays.length) {
     notes.push({
       level: 'warning',
-      title: isClimate
-        ? `Климатически возможны осадки в ${rainDays.length} из ${context.weather.length} дней (оценка)`
-        : `Осадки в ${rainDays.length} из ${context.weather.length} дней`,
-      text: isClimate
-        ? `В ${city} на выбранные даты по климатическим данным возможны дождь или снег. Это оценка, а не прогноз: заложите запас времени и держите в плане помещения.`
-        : `В ${city} на выбранные даты прогнозируются дождь или снег. Заложите запас времени и держите в плане помещения.`,
+      title: `РћСЃР°РґРєРё РІ ${rainDays.length} РёР· ${context.weather.length} РґРЅРµР№`,
+      text: `Р’ ${city} РЅР° РІС‹Р±СЂР°РЅРЅС‹Рµ РґР°С‚С‹ РѕР¶РёРґР°СЋС‚СЃСЏ РґРѕР¶РґСЊ РёР»Рё СЃРЅРµРі. Р—Р°Р»РѕР¶РёС‚Рµ Р·Р°РїР°СЃ РІСЂРµРјРµРЅРё Рё РґРµСЂР¶РёС‚Рµ РІ РїР»Р°РЅРµ РїРѕРјРµС‰РµРЅРёСЏ: РјСѓР·РµРё, СЃРѕР±РѕСЂС‹, РіР°Р»РµСЂРµРё.`,
     })
   }
 
@@ -225,16 +209,13 @@ export function buildBudget(
 
   return {
     total,
-    currency: 'RUB',
     tickets: ticketPrice !== null ? ticketPrice : null,
     stays: stayPrice !== null ? stayPrice * nights : null,
     attractions: ml.budgetPlan.attractions,
     food: ml.budgetPlan.food,
-    foodIsEstimate: true,
-    transport: null,
     note: ticketPrice === null || stayPrice === null
-      ? 'Часть статей не включена в расчёт: нет подтверждённых цен. Питание — оценка.'
-      : 'Бюджет рассчитан по подтверждённым данным и оценке питания.',
+      ? 'Р‘РёР»РµС‚С‹ Рё Р¶РёР»СЊС‘ РїРѕРєР°Р·Р°РЅС‹ Р±РµР· СЃСѓРјРј: РїР°СЂС‚РЅС‘СЂСЃРєРёРµ API РЅРµ РїРѕРґРєР»СЋС‡РµРЅС‹. Р‘СЋРґР¶РµС‚ СЂР°СЃРїСЂРµРґРµР»С‘РЅ РїРѕ РїРѕРґС‚РІРµСЂР¶РґС‘РЅРЅС‹Рј РґР°РЅРЅС‹Рј вЂ” РІС…РѕРґРЅС‹Рј Р±РёР»РµС‚Р°Рј Рё РѕС†РµРЅРєРµ РїРёС‚Р°РЅРёСЏ.'
+      : 'Р‘СЋРґР¶РµС‚ СЂР°СЃРїСЂРµРґРµР»С‘РЅ РїРѕ РїРѕРґС‚РІРµСЂР¶РґС‘РЅРЅС‹Рј РїР°СЂС‚РЅС‘СЂСЃРєРёРј РґР°РЅРЅС‹Рј.',
   }
 }
 
@@ -318,7 +299,6 @@ export function buildPrompt(
     weather: day.weatherNote,
     distanceKm: day.distanceKm,
     stops: day.stops.map((stop) => ({
-      id: stop.attraction.id,
       time: stop.arriveBy,
       title: stop.attraction.title,
       category: stop.attraction.category,
@@ -332,7 +312,7 @@ export function buildPrompt(
     'РўС‹ вЂ” РїР»Р°РЅРёСЂРѕРІС‰РёРє РїСѓС‚РµС€РµСЃС‚РІРёР№ РїРѕ Р РѕСЃСЃРёРё. РЎРѕР±РµСЂРё СЃРІСЏР·РЅС‹Р№ С‡РµР»РѕРІРµС‡РµСЃРєРёР№ РјР°СЂС€СЂСѓС‚ РўРћР›Р¬РљРћ РёР· РїРµСЂРµРґР°РЅРЅС‹С… РЅРёР¶Рµ РѕР±СЉРµРєС‚РѕРІ.',
     'РќРµ РґРѕР±Р°РІР»СЏР№ РјРµСЃС‚Р°, РєРѕС‚РѕСЂС‹С… РЅРµС‚ РІ СЃРїРёСЃРєРµ. РќРµ РІС‹РґСѓРјС‹РІР°Р№ С†РµРЅС‹, С‡Р°СЃС‹ СЂР°Р±РѕС‚С‹ Рё С„Р°РєС‚С‹.',
     'Р’РµСЂРЅРё С‚РѕР»СЊРєРѕ РІР°Р»РёРґРЅС‹Р№ JSON Р±РµР· markdown РїРѕ СЃС…РµРјРµ:',
-    '{"summary": string, "routeTitle": string, "routeSubtitle": string, "days": [{"index": number, "dateLabel": string, "weekdayLabel": string, "title": string, "theme": string, "paceLabel": string, "distanceLabel": string, "transportLabel": string, "stops": [{"id": string, "time": string, "title": string, "duration": string, "description": string, "transfer": string}]}]}',
+    '{"summary": string, "routeTitle": string, "routeSubtitle": string, "days": [{"index": number, "dateLabel": string, "weekdayLabel": string, "title": string, "theme": string, "paceLabel": string, "distanceLabel": string, "transportLabel": string, "stops": [{"time": string, "title": string, "duration": string, "description": string, "transfer": string}]}]}',
     'Р”Р»СЏ РєР°Р¶РґРѕРіРѕ РјРµСЃС‚Р°: Р¶РёРІРѕРµ РїРµСЂСЃРѕРЅР°Р»РёР·РёСЂРѕРІР°РЅРЅРѕРµ РѕРїРёСЃР°РЅРёРµ (1вЂ“2 РїСЂРµРґР»РѕР¶РµРЅРёСЏ), РїРѕС‡РµРјСѓ РѕРЅРѕ РїРѕРґС…РѕРґРёС‚ РёРјРµРЅРЅРѕ СЌС‚РѕРјСѓ РїРѕР»СЊР·РѕРІР°С‚РµР»СЋ, Рё РїСЂР°РєС‚РёС‡РЅС‹Р№ РїРµСЂРµРµР·Рґ РјРµР¶РґСѓ С‚РѕС‡РєР°РјРё.',
     'РЈС‡РёС‚С‹РІР°Р№ РїРѕРіРѕРґСѓ РїРѕ РґРЅСЏРј Рё СЃС‚Р°РІСЊ РѕР±СЉРµРєС‚С‹ РІ РїРѕРјРµС‰РµРЅРёРё РІ РґРѕР¶РґР»РёРІС‹Рµ РґРЅРё.',
     `Р“РѕСЂРѕРґ: ${context.city}. Р”Р°С‚С‹: ${context.startDate} вЂ” ${context.endDate}. Р”РЅРµР№: ${context.days}.`,
@@ -365,16 +345,17 @@ export function mergeItinerary(
     const mlDay = ml.days[dayIndex]
     if (!candidate || !mlDay) return fallbackDay
 
+    const allowedTitles = mlDay.stops.map((stop) => stop.attraction.title.toLowerCase())
+
     const stops = fallbackDay.stops.map((fallbackStop, stopIndex) => {
       const candidateStop = Array.isArray(candidate.stops) ? candidate.stops[stopIndex] : undefined
       if (!candidateStop) return fallbackStop
 
-      const expectedId = mlDay.stops[stopIndex]?.attraction.id
-      const proposedId = String(candidateStop.id || '')
-      if (!expectedId || proposedId !== expectedId) return fallbackStop
+      const proposedTitle = String(candidateStop.title || '')
+      const grounded = allowedTitles.some((title) => proposedTitle.toLowerCase().includes(title))
+      if (!grounded) return fallbackStop
 
       return {
-        id: expectedId,
         time: String(candidateStop.time || fallbackStop.time),
         title: fallbackStop.title,
         duration: String(candidateStop.duration || fallbackStop.duration),

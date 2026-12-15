@@ -49,9 +49,6 @@ export type WeatherDay = {
   tempMin: number
   tempMax: number
   precipitationChance: number
-  kind?: 'forecast' | 'climate'
-  provider?: 'open-meteo' | 'estimate'
-  fetchedAt?: string
 }
 
 export type CityEvent = {
@@ -216,8 +213,6 @@ function buildWeather(startDate: string, days: number, month: number): WeatherDa
       tempMin: winter ? -12 : summer ? 16 : 6,
       tempMax: winter ? -3 : summer ? 25 : 14,
       precipitationChance: condition === 'rain' ? 70 : condition === 'snow' ? 65 : condition === 'cloudy' ? 30 : 10,
-      kind: 'climate',
-      provider: 'estimate',
     }
   })
 }
@@ -340,13 +335,10 @@ export async function collectContext(preferences: TripPreferencesInput): Promise
   const ugc = UGC_BY_CITY[city] ?? []
   if (!ugc.length) unavailable.push('нет UGC-данных по городу — рейтинги недоступны')
 
+  const weather = buildWeather(startDate, days, month)
+
   const enrichment = await enrichContext(city, startDate, endDate)
   unavailable.push(...enrichment.notes)
-
-  const weather = enrichment.weather.length ? enrichment.weather : buildWeather(startDate, days, month)
-  if (!enrichment.weather.length) {
-    unavailable.push('погодный прогноз недоступен — показана климатическая оценка')
-  }
 
   const staticEvents = EVENT_CATALOG.filter((event) =>
     event.city === city && event.startDate <= endDate && event.endDate >= startDate,

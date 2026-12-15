@@ -2425,91 +2425,9 @@
   }
 }
 
-.print-header {
-  display: none;
-}
-
 @media print {
-  @page { margin: 16mm; }
-  body { background: #ffffff; }
   .app-shell { width: 100%; min-height: 0; overflow: visible; box-shadow: none; }
-  .page { max-height: none; min-height: 0; overflow: visible; padding: 0; }
+  .page { max-height: none; min-height: 0; overflow: visible; padding: 20px; }
   .bottom-nav,
-  .offers-header,
-  .icon-button,
-  .cookie-banner,
-  .take-itinerary { display: none !important; }
-  .print-header {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 0 0 12px;
-    border-bottom: 1px solid #d0d5dd;
-    margin-bottom: 12px;
-    font-size: 12px;
-  }
-  .stop-card, .booking-detail, .budget-line, .recommendation, .itinerary-info-card {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-  a[href]::after {
-    content: " (" attr(href) ")";
-    font-size: 10px;
-    color: #555555;
-    word-break: break-all;
-  }
-}
-
-.cookie-banner {
-  position: fixed;
-  left: 16px;
-  right: 16px;
-  bottom: 16px;
-  z-index: 100;
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px;
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.16);
-  font-size: 14px;
-  line-height: 1.4;
-}
-
-.cookie-banner p {
-  margin: 0;
-}
-
-.cookie-actions {
-  display: flex;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.cookie-accept,
-.cookie-reject {
-  padding: 10px 16px;
-  border-radius: 12px;
-  border: 1px solid #d0d5dd;
-  background: #ffffff;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.cookie-accept {
-  background: #1f5eff;
-  border-color: #1f5eff;
-  color: #ffffff;
-}
-
-@media (max-width: 600px) {
-  .cookie-banner {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .cookie-actions {
-    justify-content: flex-end;
-  }
+  .offers-header { display: none !important; }
 }

@@ -94,35 +94,6 @@ const app = express()
 const port = Number(process.env.PORT || 3001)
 const cookieName = 'rusin_session'
 
-app.set('trust proxy', 1)
-
-app.use((_req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff')
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-  next()
-})
-
-const rateBuckets = new Map<string, { count: number; resetAt: number }>()
-
-function rateLimit(windowMs: number, max: number) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const key = `${req.ip}:${req.baseUrl || req.path}`
-    const now = Date.now()
-    const bucket = rateBuckets.get(key)
-    if (!bucket || bucket.resetAt <= now) {
-      rateBuckets.set(key, { count: 1, resetAt: now + windowMs })
-      next()
-      return
-    }
-    if (bucket.count >= max) {
-      res.status(429).json({ error: 'Слишком много запросов. Попробуйте позже.' })
-      return
-    }
-    bucket.count += 1
-    next()
-  }
-}
-
 app.use(cors({
   origin: [
     process.env.CLIENT_ORIGIN || 'http://127.0.0.1:5173',
@@ -303,19 +274,6 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, database: 'sqlite' })
 })
 
-app.get('/api/alerts', (_req, res) => {
-  const feedUrl = process.env.RISK_FEED_URL
-  res.json({
-    alerts: [],
-    status: feedUrl ? 'unavailable' : 'not_configured',
-    source: feedUrl || null,
-    checkedAt: new Date().toISOString(),
-    note: feedUrl
-      ? 'Лента официальных предупреждений задана, но разбор ответа не настроен.'
-      : 'Официальные источники предупреждений не подключены. Отсутствие данных здесь не означает безопасность.',
-  })
-})
-
 const partnerCatalog = [
   {
     category: 'hotel',
@@ -429,8 +387,6 @@ app.post('/api/partners/search', (req, res) => {
   if (!url) return badRequest(res, 'Не удалось сформировать партнёрскую ссылку')
   res.json({ url })
 })
-
-app.use('/api/auth', rateLimit(15 * 60_000, 20))
 
 app.post('/api/auth/register', async (req, res) => {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : ''
@@ -697,7 +653,7 @@ app.post('/api/offers', async (req, res) => {
   })
 })
 
-app.post('/api/ai/generate', rateLimit(60_000, 6), async (req, res) => {
+app.post('/api/ai/generate', async (req, res) => {
   const { preferences, selections } = req.body as {
     preferences?: TripPreferencesInput
     selections?: Record<string, unknown>
