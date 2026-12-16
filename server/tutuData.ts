@@ -57,7 +57,12 @@ function loadGzipDataset<T>(fileName: string): T | null {
 }
 
 let hotelsCache: Record<string, TutuHotel[]> | null | undefined
-let railCache: { map: RailMap; fromNames: string[]; toNames: string[] } | null | undefined
+let railCache: {
+  map: RailMap
+  fromNames: string[]
+  toNames: string[]
+  stationNames: Map<string, string>
+} | null | undefined
 let busCache: BusMap | null | undefined
 let stationsCache: Record<string, StationTuple> | null | undefined
 
@@ -68,17 +73,33 @@ function getHotels(): Record<string, TutuHotel[]> | null {
   return hotelsCache
 }
 
-function getRail(): { map: RailMap; fromNames: string[]; toNames: string[] } | null {
+function getRail(): {
+  map: RailMap
+  fromNames: string[]
+  toNames: string[]
+  stationNames: Map<string, string>
+} | null {
   if (railCache === undefined) {
     const map = loadGzipDataset<RailMap>('tutu-rail-directions.json.gz')
     if (!map) {
       railCache = null
     } else {
       const toNames = new Set<string>()
-      for (const row of Object.values(map)) {
-        for (const toName of Object.keys(row)) toNames.add(toName)
+      const stationNames = new Map<string, string>()
+      for (const [fromName, row] of Object.entries(map)) {
+        for (const [toName, list] of Object.entries(row)) {
+          toNames.add(toName)
+          for (const [fromCode, toCode] of list) {
+            if (fromCode && !stationNames.has(fromCode)) {
+              stationNames.set(fromCode, cleanStationName(fromName))
+            }
+            if (toCode && !stationNames.has(toCode)) {
+              stationNames.set(toCode, cleanStationName(toName))
+            }
+          }
+        }
       }
-      railCache = { map, fromNames: Object.keys(map), toNames: [...toNames] }
+      railCache = { map, fromNames: Object.keys(map), toNames: [...toNames], stationNames }
     }
   }
   return railCache
@@ -174,6 +195,12 @@ export function getTutuBusDirection(origin: string, city: string): TutuBusDirect
     fromId,
     toId,
   }
+}
+
+export function getTutuStationNameByCode(code: string): string | null {
+  const rail = getRail()
+  if (!rail) return null
+  return rail.stationNames.get(code) || null
 }
 
 export function getTutuStation(stationId: string): { name: string; nameRus: string } | null {

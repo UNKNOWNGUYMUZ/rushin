@@ -1061,7 +1061,7 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
   })
   const tickets: TicketCard[] = (offers?.tickets ?? []).slice(0, 3).map((ticket) => {
     const amount = ticket.pricePerPerson === null ? null : ticket.pricePerPerson * guests
-    const duration = ticket.source === 'travelpayouts'
+    const duration = ticket.source === 'travelpayouts' || ticket.source === 'tutu-prices'
       ? formatDurationShort(ticket.durationMinutes)
       : ticket.source === 'tutu-directions' ? 'на Туту' : ''
     return {

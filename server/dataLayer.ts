@@ -1,10 +1,12 @@
 import crypto from 'node:crypto'
 import { enrichContext, enrichPlaces } from './providers/index.js'
 import { buildAviasalesLink, fetchTravelpayoutsFlights } from './providers/travelpayouts.js'
+import { buildTutuScheduleLink, fetchTutuTrainPrices } from './providers/tutuPrices.js'
 import {
   getTutuBusDirection,
   getTutuHotels,
   getTutuRailDirections,
+  getTutuStationNameByCode,
   normalizeCityName,
 } from './tutuData.js'
 
@@ -83,8 +85,8 @@ export type TransportOffer = {
   hasTransfers?: boolean
   durationMinutes?: number | null
   pricePerPerson: number | null
-  priceSource: 'partner-api' | 'yandex-rasp' | 'travelpayouts' | 'unavailable'
-  source?: 'tutu-directions' | 'travelpayouts' | 'fallback'
+  priceSource: 'partner-api' | 'yandex-rasp' | 'travelpayouts' | 'tutu-prices' | 'unavailable'
+  source?: 'tutu-directions' | 'tutu-prices' | 'travelpayouts' | 'fallback'
   link: string
 }
 
@@ -241,6 +243,20 @@ function tutuLink() {
   return process.env.TUTU_AFFILIATE_URL || 'https://www.tutu.ru/'
 }
 
+const TRAIN_CATEGORY_LABELS: Record<string, string> = {
+  plazcard: 'плацкарт',
+  coupe: 'купе',
+  lux: 'люкс',
+  soft: 'мягкий вагон',
+  sedentary: 'сидячий',
+  seat: 'сидячий',
+}
+
+function trainCategoryLabel(category: string) {
+  const value = category.toLowerCase()
+  return TRAIN_CATEGORY_LABELS[value] || category || 'билет'
+}
+
 async function buildTickets(
   city: string,
   origin: string,
@@ -272,7 +288,21 @@ async function buildTickets(
     }
   }
 
-  const flightLookup = await fetchTravelpayoutsFlights(origin, city, startDate)
+  const rail = getTutuRailDirections(origin, city)
+  const direct = rail.filter((direction) => !direction.hasTransfers)
+  const transfer = rail.find((direction) => direction.hasTransfers)
+  const bus = getTutuBusDirection(origin, city)
+
+  const [flightLookup, trainResults] = await Promise.all([
+    fetchTravelpayoutsFlights(origin, city, startDate),
+    Promise.all(
+      direct.slice(0, 2).map(async (route) => ({
+        route,
+        lookup: await fetchTutuTrainPrices(route.fromCode, route.toCode),
+      })),
+    ),
+  ])
+
   if (flightLookup.note) notes.push(flightLookup.note)
   const flightTickets: TransportOffer[] = flightLookup.flights.map((flight) => {
     const originAirport = flight.originAirport || flight.origin
@@ -303,13 +333,55 @@ async function buildTickets(
   })
   if (flightTickets.length) {
     notes.push('цены авиабилетов — из кэша Travelpayouts (за одного пассажира в одну сторону), проверяйте при покупке')
-    tickets.push(flightTickets[0])
   }
 
-  const rail = getTutuRailDirections(origin, city)
-  const direct = rail.filter((direction) => !direction.hasTransfers)
-  const transfer = rail.find((direction) => direction.hasTransfers)
-  const bus = getTutuBusDirection(origin, city)
+  const pricedRouteKeys = new Set<string>()
+  const pricedTrains: TransportOffer[] = []
+  const seenTrains = new Set<string>()
+  for (const { route, lookup } of trainResults) {
+    if (!lookup.trips.length) continue
+    pricedRouteKeys.add(`${route.fromCode}|${route.toCode}`)
+    const tripLink = buildTutuScheduleLink(lookup.url) || link
+    for (const trip of lookup.trips.slice(0, 2)) {
+      const trainKey = `${trip.trainNumber}|${trip.departureTime}|${trip.arrivalTime}|${trip.departureStationCode}|${trip.arrivalStationCode}`
+      if (seenTrains.has(trainKey)) continue
+      seenTrains.add(trainKey)
+      const category = trainCategoryLabel(trip.category)
+      pricedTrains.push({
+        id: `tutu-prices-${route.fromCode}-${route.toCode}-${trip.trainNumber}-${trip.departureTime}`.replace(/\s+/g, '-'),
+        mode: 'train',
+        title: `Поезд · ${trip.trainNumber} · ${category}`,
+        fromStation: getTutuStationNameByCode(trip.departureStationCode) || route.fromStation,
+        toStation: getTutuStationNameByCode(trip.arrivalStationCode) || route.toStation,
+        departTime: trip.departureTime,
+        arriveTime: trip.arrivalTime || '—',
+        transferMinutes: null,
+        transferHub: null,
+        hasTransfers: false,
+        durationMinutes: trip.travelMinutes,
+        pricePerPerson: trip.minPrice,
+        priceSource: 'tutu-prices',
+        source: 'tutu-prices',
+        link: tripLink,
+      })
+    }
+  }
+  pricedTrains.sort((a, b) => (a.pricePerPerson ?? Number.POSITIVE_INFINITY) - (b.pricePerPerson ?? Number.POSITIVE_INFINITY))
+  if (trainResults.some(({ lookup }) => lookup.note)) {
+    notes.push('Туту: цены поездов временно недоступны — показаны только направления')
+  }
+  if (pricedTrains.length) {
+    notes.push('цены поездов — из кэша Туту (минимальная стоимость за одного пассажира, категория указана в названии), проверяйте при покупке')
+  }
+
+  const pricedTickets: TransportOffer[] = []
+  const pricedCount = Math.max(flightTickets.length, pricedTrains.length)
+  for (let index = 0; index < pricedCount; index += 1) {
+    if (flightTickets[index]) pricedTickets.push(flightTickets[index])
+    if (pricedTrains[index]) pricedTickets.push(pricedTrains[index])
+  }
+  tickets.push(...pricedTickets)
+
   const addTrain = (route: (typeof rail)[number], hasTransfers: boolean) => {
     const title = hasTransfers
       ? `Поезд с пересадкой · ${origin} → ${city}`
@@ -331,7 +403,9 @@ async function buildTickets(
       link,
     })
   }
-  if (direct[0]) addTrain(direct[0], false)
+  if (direct[0] && !pricedRouteKeys.has(`${direct[0].fromCode}|${direct[0].toCode}`)) {
+    addTrain(direct[0], false)
+  }
   if (bus) {
     tickets.push({
       id: `tutu-bus-${bus.fromId}-${bus.toId}`,
@@ -351,9 +425,9 @@ async function buildTickets(
     })
   }
   if (transfer) addTrain(transfer, true)
-  if (direct[1]) addTrain(direct[1], false)
-  if (flightTickets[1]) tickets.push(flightTickets[1])
-  if (flightTickets[2]) tickets.push(flightTickets[2])
+  if (direct[1] && !pricedRouteKeys.has(`${direct[1].fromCode}|${direct[1].toCode}`)) {
+    addTrain(direct[1], false)
+  }
 
   if (!tickets.length) {
     tickets.push({
@@ -471,9 +545,17 @@ export async function collectContext(preferences: TripPreferencesInput): Promise
   const tickets = ticketResult.tickets
   unavailable.push(...ticketResult.notes)
   const stays = buildStays(city)
-  const tutuTickets = tickets.filter((ticket) => ticket.source === 'tutu-directions')
-  if (tutuTickets.length && tutuTickets.every((ticket) => ticket.priceSource === 'unavailable' && ticket.pricePerPerson === null)) {
-    unavailable.push('цены на поезда и автобусы не подключены — показаны направления из выгрузки Tutu, расписание и стоимость уточняйте на Туту')
+  const unpricedTutu = tickets.filter((ticket) => ticket.source === 'tutu-directions')
+  const hasPricedTutu = tickets.some((ticket) => ticket.source === 'tutu-prices' && ticket.pricePerPerson !== null)
+  if (unpricedTutu.length) {
+    if (hasPricedTutu) {
+      const hasBus = unpricedTutu.some((ticket) => ticket.mode === 'bus')
+      unavailable.push(hasBus
+        ? 'стоимость автобуса уточняйте на Туту — в подборке только направление'
+        : 'часть направлений поездов показана без цены — стоимость уточняйте на Туту')
+    } else {
+      unavailable.push('цены на поезда и автобусы не подключены — показаны направления из выгрузки Tutu, расписание и стоимость уточняйте на Туту')
+    }
   } else if (tickets.every((ticket) => ticket.priceSource === 'unavailable' && ticket.pricePerPerson === null)) {
     unavailable.push('цены на билеты не подключены — партнёрский API недоступен')
   }

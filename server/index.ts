@@ -644,6 +644,7 @@ app.post('/api/offers', async (req, res) => {
   const ticketSources = new Set<string>()
   if (context.tickets.some((ticket) => ticket.priceSource === 'partner-api')) ticketSources.add('partner-api')
   if (context.tickets.some((ticket) => ticket.source === 'travelpayouts')) ticketSources.add('travelpayouts')
+  if (context.tickets.some((ticket) => ticket.source === 'tutu-prices')) ticketSources.add('tutu-prices')
   if (context.tickets.some((ticket) => ticket.source === 'tutu-directions')) ticketSources.add('tutu-directions')
 
   res.json({
