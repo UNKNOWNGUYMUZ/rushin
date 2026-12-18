@@ -1519,7 +1519,14 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
                 <TrainFront size={18} />
                 <div>
                   <strong>{selectedTicket.title}</strong>
-                  <small>{formatLeg(selectedTicket.legs[0], preferences.startDate)}<br />{formatLeg(selectedTicket.legs[1], preferences.endDate)}</small>
+                  <small>
+                    {selectedTicket.legs.map((leg, index) => (
+                      <span key={`${leg.departureStation}-${leg.departure}-${index}`}>
+                        {index > 0 && <br />}
+                        {formatLeg(leg, index === 0 ? preferences.startDate : preferences.endDate)}
+                      </span>
+                    ))}
+                  </small>
                 </div>
               </div>
             </>
