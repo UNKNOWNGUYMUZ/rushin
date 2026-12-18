@@ -2,6 +2,7 @@ export type OfferCategory = 'hotel' | 'ticket' | 'excursion'
 
 export type TripPreferences = {
   city: string
+  origin: string
   startDate: string
   endDate: string
   adults: number
@@ -92,6 +93,7 @@ export type AppState = {
 
 export const initialTripPreferences: TripPreferences = {
   city: 'Санкт-Петербург',
+  origin: 'Москва',
   startDate: '2027-06-12',
   endDate: '2027-06-15',
   adults: 2,
@@ -134,6 +136,7 @@ function isTripPreferences(value: unknown): value is TripPreferences {
   return (
     isRecord(value) &&
     typeof value.city === 'string' &&
+    (value.origin === undefined || typeof value.origin === 'string') &&
     typeof value.startDate === 'string' &&
     typeof value.endDate === 'string' &&
     typeof value.adults === 'number' &&
@@ -211,7 +214,20 @@ export function loadAppState(): AppState {
     return initialAppState
   }
 
-  return parsed
+  return {
+    ...parsed,
+    preferences: {
+      ...parsed.preferences,
+      origin: parsed.preferences.origin || 'Москва',
+    },
+    trips: parsed.trips.map((trip) => ({
+      ...trip,
+      preferences: {
+        ...trip.preferences,
+        origin: trip.preferences.origin || 'Москва',
+      },
+    })),
+  }
 }
 
 export function saveAppState(state: AppState): void {

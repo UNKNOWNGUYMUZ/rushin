@@ -236,10 +236,19 @@ export function mergeServerState(
   favorites: FavoriteItem[] | null,
   trips: SavedTrip[] | null,
 ): AppState {
+  const normalizePreferences = (value: TripPreferences): TripPreferences => ({
+    ...value,
+    origin: value.origin || current.preferences.origin || 'Москва',
+  })
   return {
     ...current,
-    preferences: preferences ?? current.preferences,
+    preferences: preferences ? normalizePreferences(preferences) : current.preferences,
     favorites: favorites ?? current.favorites,
-    trips: trips ?? current.trips,
+    trips: trips
+      ? trips.map((trip) => ({
+        ...trip,
+        preferences: normalizePreferences(trip.preferences),
+      }))
+      : current.trips,
   }
 }

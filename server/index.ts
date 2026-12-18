@@ -44,6 +44,7 @@ db.exec(`
   create table if not exists trip_preferences (
     user_id text primary key references users(id) on delete cascade,
     city text not null,
+    origin text not null default 'Москва',
     start_date text not null,
     end_date text not null,
     adults integer not null,
@@ -88,6 +89,10 @@ db.exec(`
 const tripColumns = db.prepare('pragma table_info(trips)').all() as Array<{ name: string }>
 if (!tripColumns.some((column) => column.name === 'generated_route')) {
   db.exec('alter table trips add column generated_route text')
+}
+const preferenceColumns = db.prepare('pragma table_info(trip_preferences)').all() as Array<{ name: string }>
+if (!preferenceColumns.some((column) => column.name === 'origin')) {
+  db.exec("alter table trip_preferences add column origin text not null default 'Москва'")
 }
 
 const app = express()
@@ -467,20 +472,21 @@ app.put('/api/preferences', requireAuth, (req: AuthRequest, res) => {
   if (!Number.isInteger(value.dailyBudget) || value.dailyBudget < 1000) {
     return badRequest(res, 'Некорректный дневной бюджет')
   }
+  const origin = typeof value.origin === 'string' && value.origin.trim() ? value.origin.trim() : 'Москва'
 
   db.prepare(`
     insert into trip_preferences (
-      user_id, city, start_date, end_date, adults, children, group_type, interests,
+      user_id, city, origin, start_date, end_date, adults, children, group_type, interests,
       pace, transport_modes, walking_distance, daily_budget, wishes, accessibility, updated_at
-    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     on conflict(user_id) do update set
-      city=excluded.city, start_date=excluded.start_date, end_date=excluded.end_date,
+      city=excluded.city, origin=excluded.origin, start_date=excluded.start_date, end_date=excluded.end_date,
       adults=excluded.adults, children=excluded.children, group_type=excluded.group_type,
       interests=excluded.interests, pace=excluded.pace, transport_modes=excluded.transport_modes,
       walking_distance=excluded.walking_distance, daily_budget=excluded.daily_budget,
       wishes=excluded.wishes, accessibility=excluded.accessibility, updated_at=excluded.updated_at
   `).run(
-    req.userId, value.city, value.startDate, value.endDate, value.adults, value.children,
+    req.userId, value.city, origin, value.startDate, value.endDate, value.adults, value.children,
     value.groupType, JSON.stringify(value.interests), value.pace,
     JSON.stringify(value.transportModes), value.walkingDistance, value.dailyBudget,
     value.wishes, value.accessibility, nowIso(),
@@ -490,7 +496,7 @@ app.put('/api/preferences', requireAuth, (req: AuthRequest, res) => {
 
 app.get('/api/preferences', requireAuth, (req: AuthRequest, res) => {
   const row = db.prepare(`
-    select city, start_date, end_date, adults, children, group_type, interests, pace,
+    select city, origin, start_date, end_date, adults, children, group_type, interests, pace,
            transport_modes, walking_distance, daily_budget, wishes, accessibility
     from trip_preferences where user_id = ?
   `).get(req.userId) as Record<string, unknown> | undefined
@@ -502,6 +508,7 @@ app.get('/api/preferences', requireAuth, (req: AuthRequest, res) => {
   res.json({
     preferences: {
       city: row.city,
+      origin: row.origin || 'Москва',
       startDate: row.start_date,
       endDate: row.end_date,
       adults: row.adults,

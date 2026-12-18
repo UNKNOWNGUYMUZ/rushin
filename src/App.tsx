@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   Bell,
+  Bus,
   ChevronDown,
   Heart,
   Home,
@@ -545,6 +547,8 @@ function Wizard({
 }) {
   const [step, setStep] = useState(1)
   const [cityOpen, setCityOpen] = useState(false)
+  const [originOpen, setOriginOpen] = useState(false)
+  const [budgetMode, setBudgetMode] = useState<'daily' | 'total'>('daily')
   const swipeTrackRef = useRef<HTMLButtonElement | null>(null)
   const swipeStartRef = useRef(0)
   const swipeFiredRef = useRef(false)
@@ -553,6 +557,7 @@ function Wizard({
   const cities = CITY_OPTIONS
   const {
     city,
+    origin,
     startDate,
     endDate,
     adults,
@@ -634,7 +639,22 @@ function Wizard({
     setSwipeX(0)
   }
 
-  const budgetProgress = ((dailyBudget - 1000) / 9000) * 100
+  const tripDays = getTripDayCount(startDate, endDate)
+  const tripGuests = Math.max(1, adults + children)
+  const totalBudget = dailyBudget * tripGuests * tripDays
+  const budgetSliderValue = budgetMode === 'daily' ? dailyBudget : totalBudget
+  const budgetSliderMin = budgetMode === 'daily' ? 1000 : 1000 * tripGuests * tripDays
+  const budgetSliderMax = budgetMode === 'daily' ? 10000 : 10000 * tripGuests * tripDays
+  const budgetSliderStep = budgetMode === 'daily' ? 500 : 500 * tripGuests * tripDays
+  const budgetProgress = ((budgetSliderValue - budgetSliderMin) / (budgetSliderMax - budgetSliderMin)) * 100
+  const updateBudgetFromSlider = (value: number) => {
+    if (budgetMode === 'daily') {
+      updatePreference('dailyBudget', value)
+      return
+    }
+    const perPersonDay = Math.round(value / (tripGuests * tripDays))
+    updatePreference('dailyBudget', Math.min(10000, Math.max(1000, Math.round(perPersonDay / 500) * 500)))
+  }
   const paceSummary =
     pace === 'Не спеша'
       ? '2–3 места в день'
@@ -691,7 +711,7 @@ function Wizard({
           </>
         ) : stepTitles[step]}
         </h1>
-        {step === 1 && <p className="subtitle">Начнём с города и дат — остальное подберём под вас.</p>}
+        {step === 1 && <p className="subtitle">Начнём с города отправления, направления и дат — остальное подберём под вас.</p>}
         {step === 2 && <p className="subtitle subtitle-lg">Подберём места и впечатления, которые понравятся всей компании.</p>}
         {step === 4 && <p className="subtitle subtitle-lg">Оставим время на спонтанные открытия и удобные перерывы.</p>}
         {step === 5 && <p className="subtitle subtitle-lg">Задайте бюджет и добавьте пожелания — ИИ учтёт их при подборе мест.</p>}
@@ -701,8 +721,49 @@ function Wizard({
       {step === 1 && (
         <div className="wizard-content step-city-dates">
           <div className="field-group">
-            <label className="field-label">Город</label>
-            <button className="select-field" type="button" aria-expanded={cityOpen} onClick={() => setCityOpen((open) => !open)}>
+            <label className="field-label">Город отправления</label>
+            <button
+              className="select-field"
+              type="button"
+              aria-expanded={originOpen}
+              onClick={() => {
+                setOriginOpen((open) => !open)
+                setCityOpen(false)
+              }}
+            >
+              <MapPin size={22} /><span>{origin}</span><ChevronDown size={18} />
+            </button>
+            {originOpen && (
+              <div className="wizard-city-picker" role="dialog" aria-label="Город отправления">
+                {cities.map((cityName) => (
+                  <button
+                    key={cityName}
+                    type="button"
+                    className={origin === cityName ? 'active' : ''}
+                    onClick={() => {
+                      updatePreference('origin', cityName)
+                      setOriginOpen(false)
+                    }}
+                  >
+                    <MapPin size={16} />
+                    <span>{cityName}</span>
+                    {origin === cityName && <Check size={15} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="field-group">
+            <label className="field-label">Город назначения</label>
+            <button
+              className="select-field"
+              type="button"
+              aria-expanded={cityOpen}
+              onClick={() => {
+                setCityOpen((open) => !open)
+                setOriginOpen(false)
+              }}
+            >
               <Search size={22} /><span>{city}</span><ChevronDown size={18} />
             </button>
             {cityOpen && (
@@ -843,6 +904,7 @@ function Wizard({
               {[
                 { name: 'Пешком', icon: Footprints },
                 { name: 'Метро', icon: TrainFront },
+                { name: 'Общественный транспорт', icon: Bus },
                 { name: 'Такси', icon: CarFront },
                 { name: 'Велосипед', icon: Bike },
               ].map((item) => {
@@ -886,25 +948,47 @@ function Wizard({
         <div className="wizard-content budget-step">
           <div className="budget-card">
             <div className="budget-amount">
-              <strong>{dailyBudget.toLocaleString('ru-RU')} ₽</strong>
-              <small>на человека / день</small>
+              <strong>{budgetSliderValue.toLocaleString('ru-RU')} ₽</strong>
+              <small>{budgetMode === 'daily' ? 'на человека / день' : 'на всю поездку'}</small>
             </div>
+            <button
+              className="budget-mode-button"
+              type="button"
+              onClick={() => setBudgetMode((mode) => (mode === 'daily' ? 'total' : 'daily'))}
+              aria-label={
+                budgetMode === 'daily'
+                  ? 'Переключить на бюджет на всю поездку'
+                  : 'Переключить на бюджет с человека на день'
+              }
+            >
+              <ArrowLeftRight size={14} />
+              {budgetMode === 'daily' ? 'Бюджет на всю поездку' : 'Бюджет с человека на день'}
+            </button>
             <div className="budget-slider">
               <div className="budget-track" />
               <div className="budget-fill" style={{ width: `${budgetProgress}%` }} />
               <div className="budget-thumb" style={{ left: `calc(${budgetProgress}% - 10px)` }} />
               <input
                 type="range"
-                min="1000"
-                max="10000"
-                step="500"
-                value={dailyBudget}
-                onChange={(event) => updatePreference('dailyBudget', Number(event.target.value))}
-                aria-label="Бюджет на человека в день"
+                min={budgetSliderMin}
+                max={budgetSliderMax}
+                step={budgetSliderStep}
+                value={budgetSliderValue}
+                onChange={(event) => updateBudgetFromSlider(Number(event.target.value))}
+                aria-label={budgetMode === 'daily' ? 'Бюджет на человека в день' : 'Бюджет на всю поездку'}
               />
             </div>
-            <div className="budget-limits"><span>1 000 ₽</span><span>10 000 ₽+</span></div>
-            <p>Еда, билеты и транспорт. Без жилья и дороги до города.</p>
+            <div className="budget-limits">
+              <span>{formatRubles(budgetSliderMin)}</span>
+              <span>{formatRubles(budgetSliderMax)}+</span>
+            </div>
+            <p>
+              {`Еда, билеты и транспорт. Без жилья и дороги до города.${
+                budgetMode === 'total'
+                  ? ` Расчёт для ${tripGuests} чел. на ${formatDayCount(tripDays)}.`
+                  : ''
+              }`}
+            </p>
           </div>
           <div className="budget-section">
             <label className="field-label" htmlFor="trip-wishes">Личные пожелания</label>
@@ -943,6 +1027,11 @@ function Wizard({
             </div>
             {[
               {
+                title: 'Город отправления',
+                value: origin,
+                step: 1,
+              },
+              {
                 title: 'Компания',
                 value: `${groupType} · ${adults} взрослых${children ? `, ${children} детей` : ', без детей'}`,
                 step: 2,
@@ -956,8 +1045,12 @@ function Wizard({
               },
               {
                 title: 'Бюджет',
-                value: `${dailyBudget.toLocaleString('ru-RU')} ₽ на человека в день`,
-                note: 'Еда, билеты, транспорт · Без жилья и дороги',
+                value: budgetMode === 'daily'
+                  ? `${dailyBudget.toLocaleString('ru-RU')} ₽ на человека в день`
+                  : `${totalBudget.toLocaleString('ru-RU')} ₽ на всю поездку`,
+                note: budgetMode === 'daily'
+                  ? 'Еда, билеты, транспорт · Без жилья и дороги'
+                  : `${dailyBudget.toLocaleString('ru-RU')} ₽ на человека в день · еда, билеты, транспорт`,
                 step: 5,
               },
               {
@@ -2233,7 +2326,7 @@ function App() {
       startDate: appState.preferences.startDate,
       endDate: appState.preferences.endDate,
       offerTitle,
-      origin: 'Москва',
+      origin: appState.preferences.origin || 'Москва',
     })
     const targetUrl = searchResult.data?.url || partner.url
     if (isVkMiniApp()) {

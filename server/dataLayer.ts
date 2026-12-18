@@ -12,6 +12,7 @@ import {
 
 export type TripPreferencesInput = {
   city?: unknown
+  origin?: unknown
   startDate?: unknown
   endDate?: unknown
   adults?: unknown
@@ -504,7 +505,7 @@ function buildStays(city: string): StayOffer[] {
 
 export async function collectContext(preferences: TripPreferencesInput): Promise<DataContext> {
   const city = String(preferences.city || 'Санкт-Петербург')
-  const origin = String((preferences as { origin?: unknown }).origin || 'Москва')
+  const origin = String(preferences.origin || 'Москва').trim() || 'Москва'
   const { startDate, endDate, days, start } = travelingDates(preferences)
   const month = seasonMonth(start)
   const unavailable: string[] = []
