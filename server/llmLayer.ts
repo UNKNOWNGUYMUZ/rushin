@@ -116,7 +116,7 @@ const PACE_LABEL: Record<string, string> = {
 
 function money(value: number | null): string {
   if (value === null) return 'цена не подтверждена источником'
-  return `${value.toLocaleString('ru-RU')} в‚Ѕ`
+  return `${value.toLocaleString('ru-RU')} ₽`
 }
 
 export function buildRiskNotes(context: DataContext, preferences: TripPreferencesInput): RiskNote[] {
@@ -184,7 +184,7 @@ export function buildTransferInfo(tickets: TransportOffer[]): TransferInfo[] {
       ticketTitle: ticket.title,
       transferMinutes: ticket.transferMinutes as number,
       transferHub: ticket.transferHub as string,
-      routeToHub: `РР· Р·РѕРЅС‹ РїСЂРёР»С‘С‚Р° РґРѕ РІС‹С…РѕРґР° РІ РіРѕСЂРѕРґ вЂ” РїРѕ СѓРєР°Р·Р°С‚РµР»СЏРј С‚РµСЂРјРёРЅР°Р»Р°, РґР°Р»РµРµ Рє Р·РѕРЅРµ РїРµСЂРµСЃР°РґРєРё. РўРѕС‡РЅС‹Р№ РїСѓС‚СЊ СѓС‚РѕС‡РЅРёС‚Рµ РІ Р°СЌСЂРѕРїРѕСЂС‚Сѓ.`,
+      routeToHub: `Из зоны прилёта до выхода в город — по указателям терминала, далее к зоне пересадки. Точный путь уточните в аэропорту.`,
       whatToDo: (ticket.transferMinutes as number) >= 180
         ? 'Пересадка длинная: спланируйте выход в город или зал ожидания.'
         : 'Пересадка короткая: оставайтесь в стерильной зоне и держите запас времени.',
@@ -223,7 +223,7 @@ function composeStopTimer(index: number, durationMin: number) {
   const startMinutes = 10 * 60 + index * 150
   const endMinutes = startMinutes + durationMin
   const fmt = (value: number) => `${String(Math.floor(value / 60) % 24).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`
-  return `${fmt(startMinutes)}вЂ“${fmt(endMinutes)}`
+  return `${fmt(startMinutes)}–${fmt(endMinutes)}`
 }
 
 export function composeFromMl(
@@ -254,7 +254,7 @@ export function composeFromMl(
       time: stop.arriveBy,
       title: `День ${day.index} · ${stop.attraction.title}`,
       duration: composeStopTimer(stopIndex, stop.durationMin),
-      description: `${stop.attraction.title} вЂ” ${stop.attraction.category.toLowerCase()}. ${
+      description: `${stop.attraction.title} — ${stop.attraction.category.toLowerCase()}. ${
         stop.ticketPrice === null
           ? 'Стоимость входа не подтверждена, уточните на месте.'
           : `Вход ${money(stop.ticketPrice)}.`
