@@ -73,6 +73,7 @@ type Screen =
   | 'home'
   | 'wizard'
   | 'offers'
+  | 'generating'
   | 'itinerary'
   | 'routes'
   | 'favorites'
@@ -1082,6 +1083,147 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
   return { hotels, tickets }
 }
 
+function OffersLoadingScreen({
+  preferences,
+  onBack,
+}: {
+  preferences: TripPreferences
+  onBack: () => void
+}) {
+  const [activeStep, setActiveStep] = useState(0)
+  const steps = [
+    { icon: TrainFront, label: 'Сравниваем билеты: самолёт, поезд и автобус' },
+    { icon: Building2, label: 'Подбираем жильё рядом с центром' },
+    { icon: Compass, label: 'Собираем идеи для экскурсий' },
+  ]
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setActiveStep((current) => (current + 1) % steps.length)
+    }, 1500)
+    return () => window.clearInterval(timer)
+  }, [steps.length])
+
+  return (
+    <main className="page offers-page loading-page" role="status" aria-live="polite" aria-busy="true">
+      <header className="offers-header">
+        <button className="icon-button" type="button" onClick={onBack} aria-label="Назад к параметрам поездки">
+          <ArrowLeft size={22} />
+        </button>
+        <Brand />
+        <div />
+      </header>
+      <p className="offers-context">
+        {preferences.city} · {formatTripRange(preferences.startDate, preferences.endDate)} · {formatGuestCount(preferences.adults, preferences.children)}
+      </p>
+      <section className="loading-hero">
+        <div className="loading-orbit" aria-hidden="true">
+          <Search size={32} />
+        </div>
+        <h1 className="loading-title">Ищем варианты поездки</h1>
+        <p className="loading-subtitle">Подбираем билеты, жильё и экскурсии — обычно это занимает несколько секунд</p>
+        <div className="loading-progress" aria-hidden="true"><span /></div>
+        <div className="loading-steps">
+          {steps.map((step, index) => {
+            const Icon = step.icon
+            return (
+              <div className={index === activeStep ? 'loading-step active' : 'loading-step'} key={step.label}>
+                <Icon size={16} />
+                <span>{step.label}</span>
+                <i className="loading-step-dot" aria-hidden="true" />
+              </div>
+            )
+          })}
+        </div>
+      </section>
+      <div className="loading-skeleton" aria-hidden="true">
+        <div className="loading-skeleton-card tall" />
+        <div className="loading-skeleton-card" />
+        <div className="loading-skeleton-card short" />
+      </div>
+      <small className="loading-bottom-note">Не закрывайте экран — скоро покажем подходящие варианты</small>
+    </main>
+  )
+}
+
+function RouteGenerationScreen({
+  preferences,
+  onCancel,
+}: {
+  preferences: TripPreferences
+  onCancel: () => void
+}) {
+  const [stageIndex, setStageIndex] = useState(0)
+  const stages = [
+    'Учитываем интересы и пожелания',
+    'Подбираем места и занятия по дням',
+    'Проверяем переезды и бюджет',
+  ]
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setStageIndex((current) => Math.min(current + 1, stages.length - 1))
+    }, 1800)
+    return () => window.clearInterval(timer)
+  }, [stages.length])
+
+  return (
+    <main className="page loading-page generation-page" role="status" aria-live="polite" aria-busy="true">
+      <header className="offers-header">
+        <button className="icon-button" type="button" onClick={onCancel} aria-label="Отменить генерацию и вернуться к вариантам">
+          <ArrowLeft size={22} />
+        </button>
+        <Brand />
+        <div />
+      </header>
+      <p className="offers-context">
+        {preferences.city} · {formatTripRange(preferences.startDate, preferences.endDate)} · {formatGuestCount(preferences.adults, preferences.children)}
+      </p>
+      <section className="loading-hero">
+        <div className="loading-orbit loading-orbit-ai" aria-hidden="true">
+          <Sparkles size={32} />
+        </div>
+        <span className="loading-badge">Русин AI</span>
+        <h1 className="loading-title">Генерируем маршрут</h1>
+        <p className="loading-subtitle">Раскладываем поездку по дням с учётом интересов, темпа, бюджета и ваших пожеланий</p>
+        <div className="loading-progress" aria-hidden="true"><span /></div>
+        <div className="loading-stages">
+          {stages.map((stage, index) => (
+            <div
+              className={
+                index < stageIndex
+                  ? 'loading-stage done'
+                  : index === stageIndex
+                    ? 'loading-stage active'
+                    : 'loading-stage'
+              }
+              key={stage}
+            >
+              <span className="loading-stage-icon" aria-hidden="true">
+                {index < stageIndex ? <Check size={13} /> : <span className="loading-stage-pulse" />}
+              </span>
+              <span>{stage}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+      <div className="loading-day-skeleton" aria-hidden="true">
+        {[0, 1, 2].map((item) => (
+          <div className="loading-day-card" key={item}>
+            <div className="loading-day-marker" />
+            <div className="loading-day-lines">
+              <span />
+              <span />
+              <span />
+            </div>
+          </div>
+        ))}
+      </div>
+      <small className="loading-bottom-note">Обычно это занимает несколько секунд — не закрывайте экран</small>
+    </main>
+  )
+}
+
 function OffersPage({
   onDone,
   onBack,
@@ -1109,12 +1251,16 @@ function OffersPage({
   offersLoading: boolean
   offersNotes: string[]
 }) {
+  if (offersLoading) {
+    return <OffersLoadingScreen preferences={preferences} onBack={onBack} />
+  }
+
   const cards = buildOfferCards(offers, preferences)
   const isFavorite = (category: OfferCategory, title: string) =>
     favorites.some((item) => item.category === category && item.title === title)
   const hasCompleteSelection = Boolean(selections.hotel && selections.ticket)
   const guestCount = preferences.adults + preferences.children
-    const partnerFor = (category: Partner['category']) =>
+  const partnerFor = (category: Partner['category']) =>
     partners.find((partner) => partner.category === category)
 
   return (
@@ -1235,7 +1381,7 @@ function OffersPage({
       <small className="offers-help">
         {hasCompleteSelection
           ? 'Выборы сохранены. Можно собрать маршрут.'
-          : offersLoading ? 'Загружаем предложения…' : 'Выберите вариант жилья и билета.'}
+          : 'Выберите вариант жилья и билета.'}
       </small>
       <button className="primary offers-primary" type="button" onClick={onDone} disabled={!hasCompleteSelection}>
         Сформировать маршрут <ArrowRight size={18} />
@@ -1815,6 +1961,8 @@ function App() {
   const [offers, setOffers] = useState<OffersPayload | null>(null)
   const [offersNotes, setOffersNotes] = useState<string[]>([])
   const [offersLoading, setOffersLoading] = useState(false)
+  const offersCacheRef = useRef<{ key: string; data: OffersPayload; notes: string[] } | null>(null)
+  const generationRunRef = useRef(0)
   const [vkUser, setVkUser] = useState<VkUser | null>(null)
   const activeTrip = appState.trips.find((trip) => trip.id === appState.activeTripId)
   const offerCards = useMemo(() => buildOfferCards(offers, appState.preferences), [offers, appState.preferences])
@@ -1875,6 +2023,14 @@ function App() {
     setScreen('wizard')
   }
 
+  const openOffers = () => {
+    offersCacheRef.current = null
+    setOffers(null)
+    setOffersNotes([])
+    setOffersLoading(true)
+    setScreen('offers')
+  }
+
   const toggleFavorite = (category: FavoriteItem['category'], title: string) => {
     setAppState((current) => {
       const exists = current.favorites.some((favorite) =>
@@ -1896,7 +2052,7 @@ function App() {
 
   const generateTrip = () => {
     const { selections, preferences } = appState
-    if (!selections.hotel || !selections.ticket || !selections.excursion) return
+    if (!selections.hotel || !selections.ticket) return
 
     const trip: SavedTrip = {
       id: crypto.randomUUID(),
@@ -1909,29 +2065,36 @@ function App() {
       selections: { ...selections },
     }
 
-    if (backendAvailable) {
-      void generateItinerary(preferences, selections).then((result) => {
-        if (!result.data?.generated) return
-        const generatedTrip: SavedTrip = {
-          ...trip,
-          generatedRoute: result.data.generated,
-        }
-        setAppState((current) => ({
-          ...current,
-          trips: current.trips.map((item) => item.id === trip.id ? generatedTrip : item),
-          activeTripId: trip.id,
-        }))
-        void createTrip(generatedTrip)
-      })
+    const runId = generationRunRef.current + 1
+    generationRunRef.current = runId
+    setItineraryOrigin('offers')
+    setScreen('generating')
+
+    const finish = (generatedRoute?: SavedTrip['generatedRoute']) => {
+      if (generationRunRef.current !== runId) return
+      const finalTrip: SavedTrip = generatedRoute ? { ...trip, generatedRoute } : trip
+      setAppState((current) => ({
+        ...current,
+        trips: [finalTrip, ...current.trips],
+        activeTripId: finalTrip.id,
+      }))
+      if (generatedRoute) void createTrip(finalTrip)
+      setScreen('itinerary')
     }
 
-    setAppState((current) => ({
-      ...current,
-      trips: [trip, ...current.trips],
-      activeTripId: trip.id,
-    }))
-    setItineraryOrigin('offers')
-    setScreen('itinerary')
+    if (!backendAvailable) {
+      window.setTimeout(() => finish(), 700)
+      return
+    }
+
+    void generateItinerary(preferences, selections).then((result) => {
+      finish(result.data?.generated)
+    })
+  }
+
+  const cancelGeneration = () => {
+    generationRunRef.current += 1
+    setScreen('offers')
   }
 
   const handleAuth = async (mode: 'login' | 'register', email: string, password: string) => {
@@ -2022,21 +2185,33 @@ function App() {
   }
 
   useEffect(() => {
-    if (screen !== 'offers' || !backendAvailable) return
+    if (screen !== 'offers') return
+    const queryKey = JSON.stringify(appState.preferences)
+    const cached = offersCacheRef.current
+    if (cached && cached.key === queryKey) {
+      setOffers(cached.data)
+      setOffersNotes(cached.notes)
+      setOffersLoading(false)
+      return
+    }
     let cancelled = false
     setOffersLoading(true)
+    setOffersNotes([])
+    setOffers(null)
     void fetchOffers(appState.preferences).then((result) => {
       if (cancelled) return
       if (result.data) {
+        const notes = result.data.notes ?? []
+        offersCacheRef.current = { key: queryKey, data: result.data, notes }
         setOffers(result.data)
-        setOffersNotes(result.data.notes ?? [])
+        setOffersNotes(notes)
       } else {
         setOffersNotes([result.error ?? 'Не удалось получить предложения'])
       }
       setOffersLoading(false)
     })
     return () => { cancelled = true }
-  }, [screen, backendAvailable, appState.preferences])
+  }, [screen, appState.preferences])
 
   const handlePartnerClick = async (
     partner: Partner,
@@ -2083,7 +2258,7 @@ function App() {
             ...current,
             preferences: update(current.preferences),
           }))}
-          onDone={() => setScreen('offers')}
+          onDone={openOffers}
           onBack={() => setScreen('home')}
         />
       )}
@@ -2107,6 +2282,12 @@ function App() {
           }))}
           onDone={generateTrip}
           onBack={() => setScreen('wizard')}
+        />
+      )}
+      {screen === 'generating' && (
+        <RouteGenerationScreen
+          preferences={appState.preferences}
+          onCancel={cancelGeneration}
         />
       )}
       {screen === 'itinerary' && (activeTrip

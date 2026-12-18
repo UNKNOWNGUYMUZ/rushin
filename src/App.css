@@ -1481,6 +1481,242 @@
 }
 .offers-primary:disabled { opacity: .5; cursor: not-allowed; }
 
+.loading-page {
+  padding-top: 64px;
+  padding-bottom: 30px;
+  background: #f6f6f6;
+}
+.loading-page .offers-header {
+  height: 40px;
+  margin-bottom: 25px;
+}
+.loading-page .offers-header .icon-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #fff;
+}
+.loading-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 26px 18px 22px;
+  border-radius: 30px;
+  background: #fff;
+  text-align: center;
+}
+.loading-orbit {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: #edf3ff;
+  color: #0351fc;
+  display: grid;
+  place-items: center;
+}
+.loading-orbit::before,
+.loading-orbit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(3, 81, 252, .26);
+  border-radius: 50%;
+  animation: loading-pulse 2s ease-out infinite;
+}
+.loading-orbit::after { animation-delay: .9s; }
+.loading-orbit svg {
+  position: relative;
+  z-index: 1;
+  animation: loading-float 2.4s ease-in-out infinite;
+}
+.loading-orbit-ai { background: #0351fc; color: #fff; }
+.loading-orbit-ai::before,
+.loading-orbit-ai::after { border-color: rgba(3, 81, 252, .38); }
+.loading-badge {
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: #edf3ff;
+  color: #0351fc;
+  font: 500 8px/12px "Unbounded", sans-serif;
+  letter-spacing: .3px;
+  text-transform: uppercase;
+}
+.loading-title {
+  margin: 0;
+  color: #1d2a31;
+  font: 400 20px/26px "Unbounded", sans-serif;
+}
+.loading-subtitle {
+  margin: 0;
+  max-width: 292px;
+  color: #626262;
+  font: 300 11px/16px "Unbounded", sans-serif;
+}
+.loading-progress {
+  width: 100%;
+  height: 4px;
+  margin: 6px 0 2px;
+  border-radius: 99px;
+  background: #e7edff;
+  overflow: hidden;
+}
+.loading-progress span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #0351fc, #7aa2ff);
+  animation: loading-progress 1.5s ease-in-out infinite;
+}
+.loading-steps { display: grid; gap: 7px; width: 100%; }
+.loading-step {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f7f9fc;
+  color: #626262;
+  text-align: left;
+  font: 400 10px/14px "Montserrat", sans-serif;
+  transition: background .25s ease, color .25s ease;
+}
+.loading-step svg { flex: 0 0 auto; color: #8b9bb0; }
+.loading-step span { flex: 1; }
+.loading-step.active { background: #edf3ff; color: #1d2a31; }
+.loading-step.active svg { color: #0351fc; }
+.loading-step-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b9c6dc;
+}
+.loading-step.active .loading-step-dot {
+  background: #0351fc;
+  animation: loading-dot 1s ease-in-out infinite;
+}
+.loading-stages { display: grid; gap: 8px; width: 100%; text-align: left; }
+.loading-stage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: #f7f9fc;
+  color: #8a8f99;
+  font: 400 10px/14px "Montserrat", sans-serif;
+  transition: background .25s ease, color .25s ease;
+}
+.loading-stage-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid #cfd8e6;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.loading-stage-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #cfd8e6;
+}
+.loading-stage.active { background: #edf3ff; color: #1d2a31; }
+.loading-stage.active .loading-stage-icon { border-color: #0351fc; }
+.loading-stage.active .loading-stage-pulse {
+  background: #0351fc;
+  animation: loading-dot 1s ease-in-out infinite;
+}
+.loading-stage.done { color: #1d2a31; }
+.loading-stage.done .loading-stage-icon {
+  border-color: #0351fc;
+  background: #0351fc;
+}
+.loading-skeleton { display: grid; gap: 10px; margin-top: 14px; }
+.loading-skeleton-card {
+  height: 78px;
+  border-radius: 20px;
+  background: linear-gradient(100deg, #eef1f7 20%, #f9fafc 40%, #eef1f7 60%);
+  background-size: 200% 100%;
+  animation: loading-shimmer 1.5s linear infinite;
+}
+.loading-skeleton-card.tall { height: 92px; }
+.loading-skeleton-card.short { height: 64px; }
+.loading-day-skeleton { display: grid; gap: 10px; margin-top: 14px; }
+.loading-day-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 20px;
+  background: #fff;
+}
+.loading-day-marker {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(100deg, #eef1f7 20%, #f9fafc 40%, #eef1f7 60%);
+  background-size: 200% 100%;
+  animation: loading-shimmer 1.5s linear infinite;
+}
+.loading-day-lines { flex: 1; display: grid; gap: 8px; padding-top: 2px; }
+.loading-day-lines span {
+  display: block;
+  height: 8px;
+  border-radius: 99px;
+  background: linear-gradient(100deg, #eef1f7 20%, #f9fafc 40%, #eef1f7 60%);
+  background-size: 200% 100%;
+  animation: loading-shimmer 1.5s linear infinite;
+}
+.loading-day-lines span:nth-child(1) { width: 48%; }
+.loading-day-lines span:nth-child(2) { width: 92%; }
+.loading-day-lines span:nth-child(3) { width: 68%; }
+.loading-bottom-note {
+  display: block;
+  margin-top: 14px;
+  text-align: center;
+  color: #626262;
+  font: 300 9px/14px "Unbounded", sans-serif;
+}
+@keyframes loading-pulse {
+  0% { transform: scale(.86); opacity: .7; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@keyframes loading-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes loading-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
+@keyframes loading-dot {
+  0%, 100% { opacity: .35; transform: scale(.75); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@keyframes loading-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-orbit::before,
+  .loading-orbit::after,
+  .loading-orbit svg,
+  .loading-progress span,
+  .loading-step.active .loading-step-dot,
+  .loading-stage.active .loading-stage-pulse,
+  .loading-skeleton-card,
+  .loading-day-marker,
+  .loading-day-lines span { animation: none; }
+}
+
 .ticket-card {
   height: 227px;
   padding: 16px;
