@@ -1326,7 +1326,6 @@ function OffersPage({
   onPartner,
   offers,
   offersLoading,
-  offersNotes,
 }: {
   onDone: () => void
   onBack: () => void
@@ -1339,7 +1338,6 @@ function OffersPage({
   onPartner: (partner: Partner, offerTitle: string, event: MouseEvent<HTMLAnchorElement>) => void
   offers: OffersPayload | null
   offersLoading: boolean
-  offersNotes: string[]
 }) {
   if (offersLoading) {
     return <OffersLoadingScreen preferences={preferences} onBack={onBack} />
@@ -1462,12 +1460,6 @@ function OffersPage({
         </div>
       </section>
 
-      
-      {offersNotes.length > 0 && (
-        <div className="offers-notes">
-          {offersNotes.map((note) => <small key={note}>{note}</small>)}
-        </div>
-      )}
       <small className="offers-help">
         {hasCompleteSelection
           ? 'Выборы сохранены. Можно собрать маршрут.'
@@ -2036,9 +2028,8 @@ function App() {
   const [authMessage, setAuthMessage] = useState<string | null>(null)
   const [partners, setPartners] = useState<Partner[]>([])
   const [offers, setOffers] = useState<OffersPayload | null>(null)
-  const [offersNotes, setOffersNotes] = useState<string[]>([])
   const [offersLoading, setOffersLoading] = useState(false)
-  const offersCacheRef = useRef<{ key: string; data: OffersPayload; notes: string[] } | null>(null)
+  const offersCacheRef = useRef<{ key: string; data: OffersPayload } | null>(null)
   const generationRunRef = useRef(0)
   const [vkUser, setVkUser] = useState<VkUser | null>(null)
   const activeTrip = appState.trips.find((trip) => trip.id === appState.activeTripId)
@@ -2103,7 +2094,6 @@ function App() {
   const openOffers = () => {
     offersCacheRef.current = null
     setOffers(null)
-    setOffersNotes([])
     setOffersLoading(true)
     setScreen('offers')
   }
@@ -2265,23 +2255,17 @@ function App() {
     const cached = offersCacheRef.current
     if (cached && cached.key === queryKey) {
       setOffers(cached.data)
-      setOffersNotes(cached.notes)
       setOffersLoading(false)
       return
     }
     let cancelled = false
     setOffersLoading(true)
-    setOffersNotes([])
     setOffers(null)
     void fetchOffers(appState.preferences).then((result) => {
       if (cancelled) return
       if (result.data) {
-        const notes = result.data.notes ?? []
-        offersCacheRef.current = { key: queryKey, data: result.data, notes }
+        offersCacheRef.current = { key: queryKey, data: result.data }
         setOffers(result.data)
-        setOffersNotes(notes)
-      } else {
-        setOffersNotes([result.error ?? 'Не удалось получить предложения'])
       }
       setOffersLoading(false)
     })
@@ -2345,7 +2329,6 @@ function App() {
           partners={partners}
           offers={offers}
           offersLoading={offersLoading}
-          offersNotes={offersNotes}
           onPartner={handlePartnerClick}
           onToggleFavorite={toggleFavorite}
           onSelect={(category, title) => setAppState((current) => ({
