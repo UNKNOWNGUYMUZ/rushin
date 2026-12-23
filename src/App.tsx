@@ -67,6 +67,7 @@ import {
   type Partner,
 } from './api'
 import { getVkUserInfo, isVkMiniApp, openVkLink, shareVkText, vkHaptic, type VkUser } from './vk'
+import { CITY_PHOTOS, CITY_PHOTO_LIST, findCityPhoto, photoCredit } from './photos'
 import './App.css'
 
 type Screen =
@@ -79,12 +80,8 @@ type Screen =
   | 'favorites'
   | 'profile'
 
-const spb =
-  'https://live.staticflickr.com/4893/46675836932_98730c7013_b.jpg'
-const city =
-  'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/100_2066_Eastern_Bosphorus_bridge_and_Russky_Island%2C_Vladivostok_%2822203434566%29.jpg/960px-100_2066_Eastern_Bosphorus_bridge_and_Russky_Island_%2822203434566%29.jpg'
-const nature =
-  'https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Panorama_of_Lake_Baikal_%28Unsplash%29.jpg/960px-Panorama_of_Lake_Baikal_%28Unsplash%29.jpg'
+const spbPhoto = CITY_PHOTOS['Санкт-Петербург']
+const spb = spbPhoto.src
 
 const CITY_OPTIONS = [
   'Москва',
@@ -105,7 +102,17 @@ const CITY_OPTIONS = [
 ]
 
 function cardBackground(image: string) {
-  return /^https?:/.test(image) ? `url(${image})` : image
+  return /^(linear|radial)-gradient\(/.test(image) ? image : `url(${image})`
+}
+
+function cityBackground(city: string) {
+  const photo = findCityPhoto(city)
+  return photo ? `url(${photo.src})` : 'linear-gradient(135deg, #14324f, #4fa3c7)'
+}
+
+function cityPhotoCredit(city: string) {
+  const photo = findCityPhoto(city)
+  return photo ? photoCredit(photo) : undefined
 }
 
 function Brand() {
@@ -283,70 +290,70 @@ function HomePage({
       description: 'Русский мост и остров Русский',
       category: 'Город',
       filter: 'Города',
-      image: city,
+      image: CITY_PHOTOS['Владивосток'].src,
     },
     {
       title: 'Байкал',
       description: 'Одно из главных природных сокровищ Земли',
       category: 'Природа',
       filter: 'Достопримечательность',
-      image: nature,
+      image: CITY_PHOTOS['Байкал'].src,
     },
     {
       title: 'Санкт-Петербург',
       description: 'Северная столица и разводные мосты',
       category: 'Город',
       filter: 'Города',
-      image: spb,
+      image: CITY_PHOTOS['Санкт-Петербург'].src,
     },
     {
       title: 'Казань',
       description: 'Кремль, Кул-Шариф и набережная',
       category: 'Город',
       filter: 'Города',
-      image: 'linear-gradient(135deg, #1f5c77, #56a8b9)',
+      image: CITY_PHOTOS['Казань'].src,
     },
     {
       title: 'Сочи',
       description: 'Море, горы и субтропики',
       category: 'Город',
       filter: 'Города',
-      image: 'linear-gradient(135deg, #1b6b50, #5fb58a)',
+      image: CITY_PHOTOS['Сочи'].src,
     },
     {
       title: 'Калининград',
       description: 'Балтика, кирхи и Куршская коса',
       category: 'Город',
       filter: 'Города',
-      image: 'linear-gradient(135deg, #2b4c6f, #6a97c4)',
+      image: CITY_PHOTOS['Калининград'].src,
     },
     {
       title: 'Москва',
       description: 'Кремль, музеи и парки',
       category: 'Город',
       filter: 'Города',
-      image: 'linear-gradient(135deg, #6d2c2c, #c06b5a)',
+      image: CITY_PHOTOS['Москва'].src,
     },
     {
       title: 'Екатеринбург',
       description: 'Граница Европы и Азии',
       category: 'Город',
       filter: 'Города',
-      image: 'linear-gradient(135deg, #3b3b68, #8a7fc4)',
+      image: CITY_PHOTOS['Екатеринбург'].src,
     },
     {
       title: 'Мурманск',
       description: 'Северное сияние и Арктика',
       category: 'Природа',
       filter: 'Достопримечательность',
-      image: 'linear-gradient(135deg, #14324f, #4fa3c7)',
+      image: CITY_PHOTOS['Мурманск'].src,
     },
     {
       title: 'Иркутск',
       description: 'Ворота на Байкал и исторический центр',
       category: 'Город',
       filter: 'Города',
-      image: 'linear-gradient(135deg, #4b5e2a, #8fae5a)',
+      image: CITY_PHOTOS['Иркутск'].src,
     },
   ].filter((item) => activeCategory === 'Все' || item.filter === activeCategory)
 
@@ -445,7 +452,7 @@ function HomePage({
         ))}
       </div>
 
-      <article className="hero-card" style={{ backgroundImage: `url(${spb})` }}>
+      <article className="hero-card" style={{ backgroundImage: `url(${spb})` }} title={photoCredit(spbPhoto)}>
         <button className="hero-open" type="button" aria-label="Составить маршрут: Санкт-Петербург" onClick={onStart} />
         <span className="glass-tag">Архитектура</span>
         <button
@@ -475,7 +482,7 @@ function HomePage({
       </div>
       <div className="recommendations">
         {recommendations.map((item) => (
-          <article className="recommendation" key={item.title} style={{ backgroundImage: cardBackground(item.image) }}>
+          <article className="recommendation" key={item.title} style={{ backgroundImage: cardBackground(item.image) }} title={photoCredit(CITY_PHOTOS[item.title])}>
             <button className="recommendation-open" type="button" aria-label={`Составить маршрут: ${item.title}`} onClick={onStart} />
             <span className="glass-tag">{item.category}</span>
             <button
@@ -1111,6 +1118,7 @@ type HotelCard = {
   price: string | null
   unit: string
   amount: number | null
+  image: string | null
 }
 
 type TicketLeg = {
@@ -1149,6 +1157,7 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
       price: amount === null ? null : formatRubles(amount),
       unit: `за ${formatNightCount(nights)} · ${guests} гост.`,
       amount,
+      image: stay.image ?? null,
     }
   })
   const tickets: TicketCard[] = (offers?.tickets ?? []).slice(0, 3).map((ticket) => {
@@ -1368,6 +1377,15 @@ function OffersPage({
             const isSelected = selections.hotel === offer.title
             return (
               <article className={isSelected ? 'hotel-card selected' : 'hotel-card'} key={offer.title}>
+                {offer.image && (
+                  <img
+                    src={offer.image}
+                    alt=""
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    onError={(event) => { event.currentTarget.style.display = 'none' }}
+                  />
+                )}
                 <div className="hotel-copy">
                   <strong>{offer.title}</strong>
                   <small>{offer.text}</small>
@@ -1571,7 +1589,7 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
         <button className="icon-button" type="button" onClick={onBack}><ArrowLeft size={22} /></button>
         <Brand /><div />
       </header>
-      <div className="itinerary-hero" style={{ backgroundImage: `url(${spb})` }}>
+      <div className="itinerary-hero" style={{ backgroundImage: cityBackground(preferences.city) }} title={cityPhotoCredit(preferences.city)}>
         <span className="itinerary-category">{preferences.interests[0] || 'Путешествие'}</span>
         <div className="itinerary-city">
           <small>{preferences.city === 'Санкт-Петербург' ? 'СЕВЕРНАЯ СТОЛИЦА РОССИИ' : 'ГОРОД В ВАШЕМ МАРШРУТЕ'}</small>
@@ -1817,7 +1835,8 @@ function RoutesPage({
           key={trip.id}
           type="button"
           onClick={() => onOpen(trip.id)}
-          style={{ backgroundImage: `url(${spb})` }}
+          style={{ backgroundImage: cityBackground(trip.preferences.city) }}
+          title={cityPhotoCredit(trip.preferences.city)}
         >
           <span className="route-category">{trip.preferences.interests[0] || 'Путешествие'}</span>
           <div className="route-card-content">
@@ -2018,6 +2037,17 @@ function ProfilePage({
       <details className="profile-docs">
         <summary>Документация</summary>
         <p>Реклама. ООО «Новые Туристические Технологии», ИНН: 7724929270</p>
+        <p>Фотографии городов — Wikimedia Commons:</p>
+        <ul className="photo-credits">
+          {CITY_PHOTO_LIST.map((photo) => (
+            <li key={photo.city}>
+              <a href={photo.sourceUrl} target="_blank" rel="noopener noreferrer">{photo.city}</a>
+              {' — '}{photo.author},{' '}
+              <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer">{photo.license}</a>
+            </li>
+          ))}
+        </ul>
+        <p>Фотографии отелей предоставлены сервисом Туту.</p>
       </details>
     </main>
   )

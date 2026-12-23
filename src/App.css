@@ -2432,6 +2432,22 @@
   font: 300 8px/12px "Montserrat", sans-serif;
   opacity: .75;
 }
+.profile-docs .photo-credits {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-docs .photo-credits li {
+  margin: 0 0 2px;
+  color: #b4bac2;
+  font: 300 8px/12px "Montserrat", sans-serif;
+  opacity: .75;
+}
+.profile-docs a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .tp-advertiser-info { display: none !important; }
 .route-card {
   width: 100%;
