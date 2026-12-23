@@ -101,7 +101,6 @@ export type GeneratedItinerary = {
   bookings?: {
     hotel: string | null
     ticket: string | null
-    excursion: string | null
   }
   recommendations?: RiskNote[]
   transfers?: TransferInfo[]
@@ -277,7 +276,6 @@ export function composeFromMl(
     bookings: {
       hotel: typeof selections.hotel === 'string' ? selections.hotel : null,
       ticket: typeof selections.ticket === 'string' ? selections.ticket : null,
-      excursion: typeof selections.excursion === 'string' ? selections.excursion : null,
     },
     recommendations: risks,
     transfers,

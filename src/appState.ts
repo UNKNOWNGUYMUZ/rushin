@@ -1,4 +1,4 @@
-export type OfferCategory = 'hotel' | 'ticket' | 'excursion'
+export type OfferCategory = 'hotel' | 'ticket'
 
 export type TripPreferences = {
   city: string
@@ -57,7 +57,6 @@ export type GeneratedRoute = {
   bookings?: {
     hotel: string | null
     ticket: string | null
-    excursion: string | null
   }
   recommendations?: Array<{
     level: 'info' | 'warning' | 'critical'
@@ -111,7 +110,6 @@ export const initialTripPreferences: TripPreferences = {
 export const initialOfferSelections: OfferSelections = {
   hotel: null,
   ticket: null,
-  excursion: null,
 }
 
 export const initialAppState: AppState = {
@@ -156,8 +154,7 @@ function isOfferSelections(value: unknown): value is OfferSelections {
   return (
     isRecord(value) &&
     (typeof value.hotel === 'string' || value.hotel === null) &&
-    (typeof value.ticket === 'string' || value.ticket === null) &&
-    (typeof value.excursion === 'string' || value.excursion === null)
+    (typeof value.ticket === 'string' || value.ticket === null)
   )
 }
 
@@ -166,7 +163,6 @@ function isFavoriteItem(value: unknown): value is FavoriteItem {
     isRecord(value) &&
     (value.category === 'hotel' ||
       value.category === 'ticket' ||
-      value.category === 'excursion' ||
       value.category === 'place') &&
     typeof value.title === 'string'
   )

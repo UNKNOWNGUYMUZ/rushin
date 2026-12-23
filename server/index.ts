@@ -232,14 +232,13 @@ function buildDemoItinerary(preferences: Record<string, unknown>, selections: Re
           : [
             { time: '10:00', title: 'Главная достопримечательность', duration: '10:00–12:30 · 2 ч 30 мин', description: 'Посетить ключевую точку по интересам и взять запас на очередь.', transfer: 'Доехать на общественном транспорте или на такси.' },
             { time: '13:00', title: 'Обед', duration: '13:00–14:00 · 1 час', description: 'Кафе рядом с центральной локацией.', transfer: 'До кафе — 5–15 мин пешком.' },
-            { time: '15:00', title: 'Экскурсия или музей', duration: '15:00–17:30 · 2 ч 30 мин', description: 'Основная культурная точка дня по выбранным интересам.', transfer: 'Уточнить вход и способ доступа заранее.' },
+            { time: '15:00', title: 'Музей', duration: '15:00–17:30 · 2 ч 30 мин', description: 'Основная культурная точка дня по выбранным интересам.', transfer: 'Уточнить вход и способ доступа заранее.' },
             { time: '18:30', title: 'Свободный вечер', duration: '18:30–20:00 · 1 ч 30 мин', description: 'Спокойный ужин или прогулка без обязательных задач.', transfer: 'Без обязательных переездов.' },
           ],
     })),
     bookings: {
       hotel: selections.hotel,
       ticket: selections.ticket,
-      excursion: selections.excursion,
     },
   }
 }
@@ -290,11 +289,6 @@ const partnerCatalog = [
     name: 'Туту',
     url: process.env.PARTNER_TICKETS_URL || 'https://www.tutu.ru/',
   },
-  {
-    category: 'excursion',
-    name: 'Tripster',
-    url: process.env.PARTNER_EXCURSIONS_URL || 'https://experience.tripster.ru/',
-  },
 ] as const
 
 function isSafePartnerUrl(value: unknown): value is string {
@@ -338,7 +332,7 @@ app.post('/api/partners/click', (req: AuthRequest, res) => {
 })
 
 type PartnerSearchPayload = {
-  category: 'hotel' | 'ticket' | 'excursion'
+  category: 'hotel' | 'ticket'
   city?: string
   startDate?: string
   endDate?: string
@@ -375,17 +369,12 @@ function buildPartnerSearchUrl(payload: PartnerSearchPayload): string | null {
     return url.toString()
   }
 
-  const base = process.env.PARTNER_EXCURSIONS_URL || 'https://experience.tripster.ru/'
-  const url = new URL(base)
-  appendSearchParam(url, 'q', payload.city)
-  const marker = process.env.TRAVELPAYOUTS_MARKER
-  if (marker) appendSearchParam(url, 'marker', marker)
-  return url.toString()
+  return null
 }
 
 app.post('/api/partners/search', (req, res) => {
   const payload = req.body as PartnerSearchPayload
-  if (!['hotel', 'ticket', 'excursion'].includes(payload.category)) {
+  if (!['hotel', 'ticket'].includes(payload.category)) {
     return badRequest(res, 'Некорректная категория партнёра')
   }
   const url = buildPartnerSearchUrl(payload)
@@ -537,7 +526,7 @@ app.get('/api/favorites', requireAuth, (req: AuthRequest, res) => {
 
 app.put('/api/favorites', requireAuth, (req: AuthRequest, res) => {
   const { category, title } = req.body
-  if (!['hotel', 'ticket', 'excursion', 'place'].includes(category) || !isNonEmptyString(title)) {
+  if (!['hotel', 'ticket', 'place'].includes(category) || !isNonEmptyString(title)) {
     return badRequest(res, 'Некорректный элемент избранного')
   }
   db.prepare(`
@@ -550,7 +539,7 @@ app.put('/api/favorites', requireAuth, (req: AuthRequest, res) => {
 
 app.delete('/api/favorites', requireAuth, (req: AuthRequest, res) => {
   const { category, title } = req.body
-  if (!['hotel', 'ticket', 'excursion', 'place'].includes(category) || !isNonEmptyString(title)) {
+  if (!['hotel', 'ticket', 'place'].includes(category) || !isNonEmptyString(title)) {
     return badRequest(res, 'Некорректный элемент избранного')
   }
   db.prepare(
@@ -580,8 +569,8 @@ app.get('/api/trips', requireAuth, (req: AuthRequest, res) => {
 app.post('/api/trips', requireAuth, (req: AuthRequest, res) => {
   const { preferences, selections, generatedRoute, id: requestedId } = req.body
   if (!preferences || !selections) return badRequest(res, 'Не хватает данных маршрута')
-  if (!['hotel', 'ticket', 'excursion'].every((key) => isNonEmptyString(selections[key]))) {
-    return badRequest(res, 'Для маршрута нужны жильё, билеты и экскурсия')
+  if (!['hotel', 'ticket'].every((key) => isNonEmptyString(selections[key]))) {
+    return badRequest(res, 'Для маршрута нужны жильё и билеты')
   }
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
   const id = isNonEmptyString(requestedId) && uuidPattern.test(requestedId)

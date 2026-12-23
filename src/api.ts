@@ -182,7 +182,7 @@ export async function fetchPlaces(city: string) {
 }
 
 export type Partner = {
-  category: 'hotel' | 'ticket' | 'excursion'
+  category: 'hotel' | 'ticket'
   name: string
   url: string
 }
@@ -203,7 +203,7 @@ export async function trackPartnerClick(
 }
 
 export async function getPartnerSearchUrl(payload: {
-  category: 'hotel' | 'ticket' | 'excursion'
+  category: 'hotel' | 'ticket'
   city?: string
   startDate?: string
   endDate?: string

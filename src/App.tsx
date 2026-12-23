@@ -32,9 +32,7 @@ import {
   Accessibility,
   Download,
   MapPin,
-  ShieldAlert,
   CalendarDays,
-  CloudSun,
 } from 'lucide-react'
 import {
   initialOfferSelections,
@@ -1187,7 +1185,6 @@ function OffersLoadingScreen({
   const steps = [
     { icon: TrainFront, label: 'Сравниваем билеты: самолёт, поезд и автобус' },
     { icon: Building2, label: 'Подбираем жильё рядом с центром' },
-    { icon: Compass, label: 'Собираем идеи для экскурсий' },
   ]
 
   useEffect(() => {
@@ -1214,7 +1211,7 @@ function OffersLoadingScreen({
           <Search size={32} />
         </div>
         <h1 className="loading-title">Ищем варианты поездки</h1>
-        <p className="loading-subtitle">Подбираем билеты, жильё и экскурсии — обычно это занимает несколько секунд</p>
+        <p className="loading-subtitle">Подбираем билеты и жильё — обычно это занимает несколько секунд</p>
         <div className="loading-progress" aria-hidden="true"><span /></div>
         <div className="loading-steps">
           {steps.map((step, index) => {
@@ -1495,14 +1492,13 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
   const guestCount = preferences.adults + preferences.children
   const dailyLimit = preferences.dailyBudget * guestCount
 
-  const excursionPrice = 0
   const hotelPrice = selectedHotel?.amount ?? 0
   const ticketPrice = selectedTicket?.amount ?? 0
   const costScale = guestCount / 2 * tripDays / 4
   const foodBudget = Math.round(18000 * costScale)
   const museumsBudget = Math.round(6000 * costScale)
   const transportBudget = Math.round(1000 * costScale)
-  const cityBudget = foodBudget + museumsBudget + transportBudget + excursionPrice
+  const cityBudget = foodBudget + museumsBudget + transportBudget
   const travelBudget = hotelPrice + ticketPrice
   const tripBudget = cityBudget + travelBudget
   const budgetRemainder = dailyLimit * tripDays - cityBudget
@@ -1627,7 +1623,7 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
           {!selectedHotel && !selectedTicket && (
             <div className="ai-only-bookings">
               <Sparkles size={18} />
-              <span><strong>Маршрут собран ИИ</strong><small>Жильё, билеты и экскурсии подберём отдельным предложением.</small></span>
+              <span><strong>Маршрут собран ИИ</strong><small>Жильё и билеты подберём отдельным предложением.</small></span>
             </div>
           )}
         </div>
@@ -1759,7 +1755,7 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
       </section>
       <section className="itinerary-budget">
         <h2>Бюджет</h2>
-        <div className="budget-line"><span>В городе · еда, музеи, экскурсия и транспорт</span><b>{formatRubles(cityBudget)}</b></div>
+        <div className="budget-line"><span>В городе · еда, музеи и транспорт</span><b>{formatRubles(cityBudget)}</b></div>
         <p>Оценка для {guestCount} путешественников: еда {formatRubles(foodBudget)}, музеи {formatRubles(museumsBudget)}, транспорт {formatRubles(transportBudget)}.</p>
         <div className="budget-line"><span>Отель + дорога · отдельно</span><b>{formatRubles(travelBudget)}</b></div>
         <div className="budget-divider" />
@@ -1767,21 +1763,6 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
         <p>{budgetRemainder >= 0
           ? `В лимите на весь маршрут остаётся ${formatRubles(budgetRemainder)}.`
           : `Оценка превышает лимит на ${formatRubles(Math.abs(budgetRemainder))}.`}</p>
-      </section>
-      <section className="itinerary-info-card weather-card">
-        <CloudSun size={20} />
-        <h2>Погода в поездке</h2>
-        <strong>Прогноз пока недоступен</strong>
-        <p>Погода и сезонные советы для выбранных дат появятся после подключения погодного сервиса.</p>
-        <div className="info-divider" />
-        <small>Погодный API не подключён</small>
-      </section>
-      <section className="itinerary-info-card safety-card">
-        <div className="safety-heading"><ShieldAlert size={20} /><span>Демонстрационный пример · не актуальное оповещение</span></div>
-        <h2>Возможная угроза БПЛА</h2>
-        <p>В реальном приложении здесь будут актуальные официальные уведомления. Если получите оповещение, приостановите прогулку и следуйте указаниям служб; в помещении держитесь подальше от окон.</p>
-        <div className="info-divider" />
-        <small>Источник оповещений пока не подключён</small>
       </section>
       <section className="take-itinerary">
         <h2>Возьмите маршрут<br />с собой</h2>
@@ -1796,8 +1777,8 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
           <Download size={20} />{offlineSaved ? 'Сохранено офлайн' : 'Сохранить офлайн'}
         </button>
         <small>{offlineSaved
-          ? 'Маршрут сохранён на этом устройстве. Погода и оповещения требуют сети.'
-          : 'Сохранение внутри приложения: план и адреса без интернета. Погода и оповещения требуют сети и не обновляются офлайн.'}
+          ? 'Маршрут сохранён на этом устройстве.'
+          : 'Сохранение внутри приложения: план и адреса без интернета.'}
         </small>
         <div className="saved-route-note">
           <Map size={20} />
@@ -1881,7 +1862,6 @@ function FavoritesPage({
     Все: null,
     Жильё: 'hotel',
     Билеты: 'ticket',
-    Экскурсии: 'excursion',
   }
   const visibleFavorites = favorites.filter((favorite) => {
     const category = categoryForTab[tab]
@@ -1900,7 +1880,7 @@ function FavoritesPage({
       <h1>Избранное</h1>
       <p>Сохранённые варианты</p>
       <div className="favorite-tabs">
-        {['Все', 'Жильё', 'Билеты', 'Экскурсии'].map((name) => <button key={name} type="button" className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}
+        {['Все', 'Жильё', 'Билеты'].map((name) => <button key={name} type="button" className={tab === name ? 'active' : ''} onClick={() => setTab(name)}>{name}</button>)}
       </div>
       {visibleFavorites.length === 0 ? (
         <div className="empty-favorite">
@@ -1918,14 +1898,11 @@ function FavoritesPage({
             const categoryLabel = {
               hotel: 'Жильё',
               ticket: 'Билеты',
-              excursion: 'Экскурсии',
               place: 'Место',
             }[favorite.category]
             const description = details && 'text' in details
               ? details.text
-              : favorite.category === 'excursion'
-                ? 'Впечатление в поездке'
-                : favorite.category === 'ticket'
+              : favorite.category === 'ticket'
                   ? 'Вариант дороги до города'
                   : 'Место для будущего путешествия'
             const price = details?.price ?? null
@@ -2251,7 +2228,6 @@ function App() {
       {
         hotel: appState.selections.hotel,
         ticket: appState.selections.ticket,
-        excursion: appState.selections.excursion,
       },
       query,
     )
@@ -2267,7 +2243,6 @@ function App() {
         selections: {
           hotel: null,
           ticket: null,
-          excursion: null,
         },
         generatedRoute: result.data.generated,
       }
