@@ -494,3 +494,78 @@ export async function callGigachatLlm(prompt: string): Promise<GeneratedItinerar
 
   return null
 }
+
+function extractJsonObject(text: string): Record<string, unknown> | null {
+  const stripped = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '')
+  const start = stripped.indexOf('{')
+  const end = stripped.lastIndexOf('}')
+  if (start < 0 || end <= start) return null
+  try {
+    const parsed = JSON.parse(stripped.slice(start, end + 1)) as unknown
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : null
+  } catch {
+    return null
+  }
+}
+
+export async function callGigachatSmartSearch(
+  systemPrompt: string,
+  userPrompt: string,
+): Promise<Record<string, unknown> | null> {
+  let token = await getGigachatToken()
+  if (!token) return null
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let response
+    try {
+      response = await gigachatRequest(GIGACHAT_API_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          model: process.env.GIGACHAT_MODEL || 'GigaChat',
+          temperature: 0.4,
+          max_tokens: 1200,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      })
+    } catch (error) {
+      console.error('GigaChat smart search request error', attempt, error)
+      continue
+    }
+
+    if (!response.ok) {
+      const body = await response.text()
+      console.error('GigaChat smart search failed', attempt, response.status, body.slice(0, 300))
+      if (response.status === 401) {
+        gigachatToken = null
+        const fresh = await getGigachatToken()
+        if (fresh) token = fresh
+      }
+      continue
+    }
+
+    const data = await response.json() as {
+      choices?: Array<{ message?: { content?: string }; finish_reason?: string }>
+    }
+    const text = data.choices?.[0]?.message?.content
+    if (!text) {
+      console.error('GigaChat smart search empty content', attempt, data.choices?.[0]?.finish_reason)
+      continue
+    }
+
+    const parsed = extractJsonObject(text)
+    if (parsed) return parsed
+    console.error('GigaChat smart search invalid JSON', attempt, text.slice(0, 200))
+  }
+
+  return null
+}

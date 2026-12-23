@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { existsSync } from 'node:fs'
-import { collectCityPlaces, collectContext, type TripPreferencesInput } from './dataLayer.js'
+import { collectCityPlaces, collectContext, getCityEvents, type TripPreferencesInput } from './dataLayer.js'
 import { runMl, type HistoryTrip } from './mlLayer.js'
 import {
   buildBudget,
@@ -15,6 +15,7 @@ import {
   buildRiskNotes,
   buildTransferInfo,
   callGigachatLlm,
+  callGigachatSmartSearch,
   mergeItinerary,
 } from './llmLayer.js'
 
@@ -674,6 +675,108 @@ app.get('/api/places', async (req, res) => {
     sources: result.sources,
     notes: result.notes,
   })
+})
+
+app.get('/api/events', (req, res) => {
+  const city = typeof req.query.city === 'string' && req.query.city.trim()
+    ? req.query.city.trim()
+    : 'Санкт-Петербург'
+  res.json({
+    city,
+    events: getCityEvents(city),
+  })
+})
+
+const SMART_SEARCH_SYSTEM_PROMPT = [
+  'Ты — интеллектуальный поисковый агент и умный туристический помощник в приложении «Русин».',
+  'Пользователь находится на главном экране. Текущий город и каталог приложения переданы в запросе пользователя.',
+  'Помогай с путешествиями, туризмом и отдыхом: подбирай направления, рассказывай о городах, предлагай идеи и сценарии, учитывай бюджет и длительность.',
+  'Если запрос не относится к путешествиям, туризму или отдыху — вежливо сообщи, что помощник специализируется на путешествиях, и предложи помочь с выбором направления.',
+  'Для фактов из каталога (города, достопримечательности, локации, события, бюджет и длительность в карточках) опирайся на переданный каталог и не выдумывай отсутствующие объекты, цены и мероприятия.',
+  'Для общих идей и фактов о городах можно использовать свои знания, но если данных недостаточно (например, конкретное закрытое мероприятие неизвестно) — явно укажи это и предложи альтернативы из каталога.',
+  'Структурируй ответ: краткая рекомендация, варианты (города/места/события), ориентировочный бюджет и длительность, если они уместны или следуют из запроса, и предложение перейти к планированию маршрута.',
+  'Учитывай контекст текущего местоположения пользователя и выбранную категорию, если она передана.',
+  'Язык ответа — русский, дружелюбный, лаконичный.',
+  'Верни ТОЛЬКО валидный JSON без markdown и пояснений по схеме: {"title": string, "summary": string, "variants": [{"title": string, "category": string, "description": string}], "budget": string|null, "duration": string|null, "canPlan": boolean, "insufficient": boolean, "offTopic": boolean}.',
+].join('\n')
+
+function smartText(value: unknown, maxLength: number) {
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : ''
+}
+
+function smartNullableText(value: unknown, maxLength: number) {
+  const text = smartText(value, maxLength)
+  return text || null
+}
+
+function normalizeSmartSearchResponse(parsed: Record<string, unknown>) {
+  const variants = Array.isArray(parsed.variants)
+    ? parsed.variants.slice(0, 5).map((item) => {
+      const value = item && typeof item === 'object' ? item as Record<string, unknown> : {}
+      return {
+        title: smartText(value.title, 160),
+        category: smartText(value.category, 80) || undefined,
+        description: smartText(value.description, 300) || undefined,
+      }
+    }).filter((item) => item.title)
+    : []
+  return {
+    title: smartText(parsed.title, 160) || 'Ответ Русин AI',
+    summary: smartText(parsed.summary, 1500),
+    variants,
+    budget: smartNullableText(parsed.budget, 120),
+    duration: smartNullableText(parsed.duration, 120),
+    canPlan: parsed.canPlan !== false,
+    insufficient: Boolean(parsed.insufficient),
+    offTopic: Boolean(parsed.offTopic),
+    source: 'ai' as const,
+  }
+}
+
+app.post('/api/ai/search', async (req, res) => {
+  const body = (req.body ?? {}) as Record<string, unknown>
+  const query = smartText(body.query, 500)
+  if (!query) {
+    badRequest(res, 'Пустой поисковый запрос')
+    return
+  }
+  const city = smartText(body.city, 100) || 'Санкт-Петербург'
+  const rawCatalog = Array.isArray(body.catalog) ? body.catalog.slice(0, 80) : []
+  const catalog = rawCatalog.map((item) => {
+    const value = item && typeof item === 'object' ? item as Record<string, unknown> : {}
+    return {
+      title: smartText(value.title, 160),
+      category: smartText(value.category, 80),
+      description: smartText(value.description, 300),
+      city: smartText(value.city, 80) || undefined,
+      tags: Array.isArray(value.tags)
+        ? value.tags.slice(0, 8).map((tag) => smartText(tag, 60)).filter(Boolean)
+        : [],
+      budget: smartNullableText(value.budget, 120),
+      duration: smartNullableText(value.duration, 120),
+    }
+  }).filter((item) => item.title)
+
+  let parsed: Record<string, unknown> | null = null
+  try {
+    parsed = await callGigachatSmartSearch(
+      SMART_SEARCH_SYSTEM_PROMPT,
+      JSON.stringify({ query, currentCity: city, catalog }, null, 2),
+    )
+  } catch (error) {
+    console.error('Smart search LLM failed, using local fallback', error)
+  }
+
+  if (!parsed) {
+    res.json({ answer: null, source: 'local' })
+    return
+  }
+  const response = normalizeSmartSearchResponse(parsed)
+  if (!response.summary) {
+    res.json({ answer: null, source: 'local' })
+    return
+  }
+  res.json(response)
 })
 
 app.post('/api/ai/generate', async (req, res) => {

@@ -198,6 +198,10 @@ const EVENT_CATALOG: CityEvent[] = [
   { id: 'ev-kzn-sabantuy', city: 'Казань', title: 'Сабантуй', category: 'Культура', startDate: '2027-06-20', endDate: '2027-06-22' },
 ]
 
+export function getCityEvents(city: string): CityEvent[] {
+  return EVENT_CATALOG.filter((event) => event.city === city)
+}
+
 function travelingDates(preferences: TripPreferencesInput) {
   const startDate = String(preferences.startDate || '')
   const endDate = String(preferences.endDate || startDate)

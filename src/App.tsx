@@ -59,13 +59,25 @@ import {
   generateItinerary,
   fetchOffers,
   fetchPlaces,
+  fetchEvents,
+  requestSmartSearch,
   type OffersPayload,
   type HomePlace,
+  type HomeEvent,
   getPartners,
   getPartnerSearchUrl,
   trackPartnerClick,
   type Partner,
 } from './api'
+import {
+  buildLocalSmartResponse,
+  getCatalogSearchTokens,
+  matchesCatalogEntry,
+  normalizeSearchText,
+  type CatalogCategory,
+  type CatalogEntry,
+  type SmartSearchResponse,
+} from './smartSearch'
 import { getVkUserInfo, isVkMiniApp, openVkLink, shareVkText, vkHaptic, type VkUser } from './vk'
 import { CITY_PHOTOS, CITY_PHOTO_LIST, findCityPhoto, photoCredit } from './photos'
 import './App.css'
@@ -235,6 +247,134 @@ function BottomNav({
   )
 }
 
+const HOME_FILTERS: CatalogCategory[] = ['Все', 'Города', 'События', 'Достопримечательности', 'Локации', 'Билеты']
+
+type RecommendationItem = {
+  title: string
+  description: string
+  category: string
+  filter: 'Города' | 'Достопримечательности'
+  image: string
+  tags: string[]
+  budget?: string | null
+  duration?: string | null
+}
+
+const RECOMMENDATIONS: RecommendationItem[] = [
+  {
+    title: 'Владивосток',
+    description: 'Русский мост и остров Русский',
+    category: 'Город',
+    filter: 'Города',
+    image: CITY_PHOTOS['Владивосток'].src,
+    tags: ['владивосток', 'приморье', 'русский мост', 'остров русский', 'море', 'город'],
+    budget: null,
+    duration: null,
+  },
+  {
+    title: 'Байкал',
+    description: 'Одно из главных природных сокровищ Земли',
+    category: 'Природа',
+    filter: 'Достопримечательности',
+    image: CITY_PHOTOS['Байкал'].src,
+    tags: ['байкал', 'озеро', 'природа', 'сибирь', 'достопримечательность'],
+    budget: null,
+    duration: null,
+  },
+  {
+    title: 'Санкт-Петербург',
+    description: 'Северная столица и разводные мосты',
+    category: 'Город',
+    filter: 'Города',
+    image: CITY_PHOTOS['Санкт-Петербург'].src,
+    tags: ['санкт-петербург', 'спб', 'питер', 'мосты', 'разводные мосты', 'белые ночи', 'эрмитаж', 'архитектура'],
+    budget: 'Бюджет ~12.000₽',
+    duration: '3–5 дней',
+  },
+  {
+    title: 'Казань',
+    description: 'Кремль, Кул-Шариф и набережная',
+    category: 'Город',
+    filter: 'Города',
+    image: CITY_PHOTOS['Казань'].src,
+    tags: ['казань', 'кремль', 'кул-шариф', 'мечеть', 'татарстан', 'набережная'],
+    budget: null,
+    duration: null,
+  },
+  {
+    title: 'Сочи',
+    description: 'Море, горы и субтропики',
+    category: 'Город',
+    filter: 'Города',
+    image: CITY_PHOTOS['Сочи'].src,
+    tags: ['сочи', 'море', 'горы', 'курорт', 'субтропики', 'отдых'],
+    budget: null,
+    duration: null,
+  },
+  {
+    title: 'Калининград',
+    description: 'Балтика, кирхи и Куршская коса',
+    category: 'Город',
+    filter: 'Города',
+    image: CITY_PHOTOS['Калининград'].src,
+    tags: ['калининград', 'балтика', 'кирха', 'куршская коса', 'янтарь', 'море'],
+    budget: null,
+    duration: null,
+  },
+  {
+    title: 'Москва',
+    description: 'Кремль, музеи и парки',
+    category: 'Город',
+    filter: 'Города',
+    image: CITY_PHOTOS['Москва'].src,
+    tags: ['москва', 'кремль', 'музеи', 'парки', 'столица'],
+    budget: null,
+    duration: null,
+  },
+  {
+    title: 'Екатеринбург',
+    description: 'Граница Европы и Азии',
+    category: 'Город',
+    filter: 'Города',
+    image: CITY_PHOTOS['Екатеринбург'].src,
+    tags: ['екатеринбург', 'урал', 'европа', 'азия'],
+    budget: null,
+    duration: null,
+  },
+  {
+    title: 'Мурманск',
+    description: 'Северное сияние и Арктика',
+    category: 'Природа',
+    filter: 'Достопримечательности',
+    image: CITY_PHOTOS['Мурманск'].src,
+    tags: ['мурманск', 'северное сияние', 'арктика', 'север', 'природа'],
+    budget: null,
+    duration: null,
+  },
+  {
+    title: 'Иркутск',
+    description: 'Ворота на Байкал и исторический центр',
+    category: 'Город',
+    filter: 'Города',
+    image: CITY_PHOTOS['Иркутск'].src,
+    tags: ['иркутск', 'байкал', 'сибирь', 'исторический центр'],
+    budget: null,
+    duration: null,
+  },
+]
+
+function placeCatalogCategory(category: string): 'Достопримечательности' | 'Локации' {
+  return /парк|сад|набереж|природ|площад|улиц|район|сквер|тропа|локац/i.test(category)
+    ? 'Локации'
+    : 'Достопримечательности'
+}
+
+function formatEventDates(startDate: string, endDate: string) {
+  if (!startDate) return ''
+  if (!endDate || endDate === startDate) return formatTripDate(startDate)
+  return `${formatTripDate(startDate)} — ${formatTripDate(endDate)}`
+}
+
 function HomePage({
   onStart,
   favorites,
@@ -249,18 +389,22 @@ function HomePage({
   onToggleFavorite: (category: 'place', title: string) => void
   selectedCity: string
   onCityChange: (city: string) => void
-  onSmartSearch: (query: string) => Promise<string>
+  onSmartSearch: (query: string, catalog: CatalogEntry[]) => Promise<SmartSearchResponse>
   vkUser: VkUser | null
 }) {
-  const [activeCategory, setActiveCategory] = useState('Все')
+  const [activeCategory, setActiveCategory] = useState<CatalogCategory>('Все')
   const [cityOpen, setCityOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [smartResult, setSmartResult] = useState('')
+  const [aiMode, setAiMode] = useState(false)
+  const [smartResponse, setSmartResponse] = useState<SmartSearchResponse | null>(null)
   const [smartLoading, setSmartLoading] = useState(false)
   const [places, setPlaces] = useState<HomePlace[]>([])
   const [placesLoading, setPlacesLoading] = useState(false)
   const [placesSource, setPlacesSource] = useState('')
+  const [events, setEvents] = useState<HomeEvent[]>([])
+  const [eventsLoading, setEventsLoading] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
   const cities = CITY_OPTIONS
   const isPlaceFavorite = (title: string) =>
     favorites.some((favorite) => favorite.category === 'place' && favorite.title === title)
@@ -284,78 +428,115 @@ function HomePage({
     }
   }, [selectedCity])
 
-  const recommendations = [
-    {
-      title: 'Владивосток',
-      description: 'Русский мост и остров Русский',
-      category: 'Город',
-      filter: 'Города',
-      image: CITY_PHOTOS['Владивосток'].src,
-    },
-    {
-      title: 'Байкал',
-      description: 'Одно из главных природных сокровищ Земли',
-      category: 'Природа',
-      filter: 'Достопримечательность',
-      image: CITY_PHOTOS['Байкал'].src,
-    },
-    {
-      title: 'Санкт-Петербург',
-      description: 'Северная столица и разводные мосты',
-      category: 'Город',
-      filter: 'Города',
-      image: CITY_PHOTOS['Санкт-Петербург'].src,
-    },
-    {
-      title: 'Казань',
-      description: 'Кремль, Кул-Шариф и набережная',
-      category: 'Город',
-      filter: 'Города',
-      image: CITY_PHOTOS['Казань'].src,
-    },
-    {
-      title: 'Сочи',
-      description: 'Море, горы и субтропики',
-      category: 'Город',
-      filter: 'Города',
-      image: CITY_PHOTOS['Сочи'].src,
-    },
-    {
-      title: 'Калининград',
-      description: 'Балтика, кирхи и Куршская коса',
-      category: 'Город',
-      filter: 'Города',
-      image: CITY_PHOTOS['Калининград'].src,
-    },
-    {
-      title: 'Москва',
-      description: 'Кремль, музеи и парки',
-      category: 'Город',
-      filter: 'Города',
-      image: CITY_PHOTOS['Москва'].src,
-    },
-    {
-      title: 'Екатеринбург',
-      description: 'Граница Европы и Азии',
-      category: 'Город',
-      filter: 'Города',
-      image: CITY_PHOTOS['Екатеринбург'].src,
-    },
-    {
-      title: 'Мурманск',
-      description: 'Северное сияние и Арктика',
-      category: 'Природа',
-      filter: 'Достопримечательность',
-      image: CITY_PHOTOS['Мурманск'].src,
-    },
-    {
-      title: 'Иркутск',
-      description: 'Ворота на Байкал и исторический центр',
-      category: 'Город',
-      filter: 'Города',
-      image: CITY_PHOTOS['Иркутск'].src,
-    },
-  ].filter((item) => activeCategory === 'Все' || item.filter === activeCategory)
+  useEffect(() => {
+    let active = true
+    setEventsLoading(true)
+    fetchEvents(selectedCity).then(({ data }) => {
+      if (!active) return
+      setEvents(data?.events ?? [])
+      setEventsLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [selectedCity])
+
+  const catalog = useMemo<CatalogEntry[]>(() => {
+    const cityEntries: CatalogEntry[] = CITY_OPTIONS.map((city) => {
+      const recommendation = RECOMMENDATIONS.find((item) => item.title === city && item.filter === 'Города')
+      return {
+        id: `city-${city}`,
+        title: city,
+        category: 'Города',
+        description: recommendation?.description || 'Город доступен для планирования маршрута в приложении.',
+        city,
+        tags: recommendation?.tags || [city, 'город'],
+        budget: recommendation?.budget ?? null,
+        duration: recommendation?.duration ?? null,
+        image: recommendation?.image,
+        kind: 'city',
+      }
+    })
+    const attractionEntries: CatalogEntry[] = RECOMMENDATIONS
+      .filter((item) => item.filter === 'Достопримечательности')
+      .map((item) => ({
+        id: `attraction-${item.title}`,
+        title: item.title,
+        category: 'Достопримечательности',
+        description: item.description,
+        city: item.title === 'Байкал' ? 'Иркутск' : undefined,
+        tags: item.tags,
+        budget: item.budget ?? null,
+        duration: item.duration ?? null,
+        image: item.image,
+        kind: 'attraction',
+      }))
+    const placeEntries: CatalogEntry[] = places.map((place) => ({
+      id: `place-${place.id}`,
+      title: place.title,
+      category: placeCatalogCategory(place.category),
+      description: `${place.category} · ${selectedCity}`,
+      city: selectedCity,
+      tags: [place.title, place.category, selectedCity, 'место', 'локация'],
+      budget: null,
+      duration: null,
+      kind: 'place',
+    }))
+    const eventEntries: CatalogEntry[] = events.map((event) => ({
+      id: `event-${event.id}`,
+      title: event.title,
+      category: 'События',
+      description: `${event.category} · ${formatEventDates(event.startDate, event.endDate)}`,
+      city: selectedCity,
+      tags: [event.title, event.category, selectedCity, 'событие', 'мероприятие'],
+      budget: null,
+      duration: null,
+      kind: 'event',
+    }))
+    return [...cityEntries, ...attractionEntries, ...placeEntries, ...eventEntries]
+  }, [places, events, selectedCity])
+
+  const searchTokens = getCatalogSearchTokens(searchQuery)
+  const isCatalogSearch = !aiMode && searchQuery.trim().length > 0
+  const catalogMatches = catalog.filter((entry) =>
+    (activeCategory === 'Все' || entry.category === activeCategory) &&
+    matchesCatalogEntry(entry, searchTokens),
+  )
+  const recommendations = RECOMMENDATIONS.filter((item) => activeCategory === 'Все' || item.filter === activeCategory)
+  const visiblePlaces = places.filter((place) =>
+    activeCategory === 'Все' || placeCatalogCategory(place.category) === activeCategory,
+  )
+  const showHero = activeCategory === 'Все' || activeCategory === 'Города'
+  const showRecommendations = activeCategory === 'Все' || activeCategory === 'Города' || activeCategory === 'Достопримечательности'
+  const showPlaces = activeCategory === 'Все' || activeCategory === 'Достопримечательности' || activeCategory === 'Локации'
+  const showEvents = activeCategory === 'Все' || activeCategory === 'События'
+
+  const submitSearch = async () => {
+    const query = searchQuery.trim()
+    if (!aiMode) {
+      if (!query) return
+      return
+    }
+    if (!query) return
+    setSmartLoading(true)
+    setSmartResponse(null)
+    try {
+      const response = await onSmartSearch(query, catalog)
+      setSmartResponse(response)
+    } finally {
+      setSmartLoading(false)
+    }
+  }
+
+  const openCatalogEntry = (entry: CatalogEntry) => {
+    const targetCity = entry.kind === 'city'
+      ? entry.title
+      : entry.city && CITY_OPTIONS.includes(entry.city)
+        ? entry.city
+        : null
+    if (targetCity && targetCity !== selectedCity) onCityChange(targetCity)
+    onStart()
+  }
 
   return (
     <main className="page home-page">
@@ -408,39 +589,99 @@ function HomePage({
       <h1 className="home-title">Выбери с чего начнется <br /><span>твой маршрут</span></h1>
 
       <form
-        className="search-row"
-        onSubmit={async (event) => {
+        className={aiMode ? 'search-row ai-mode' : 'search-row'}
+        onSubmit={(event) => {
           event.preventDefault()
-          if (!searchQuery.trim()) {
-            onStart()
-            return
-          }
-          setSmartLoading(true)
-          setSmartResult(await onSmartSearch(searchQuery))
-          setSmartLoading(false)
+          void submitSearch()
         }}
       >
         <Search className="search-icon" size={19} aria-hidden="true" />
         <input
+          ref={searchInputRef}
           value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Поиск городов, мест, билетов"
-          aria-label="Интеллектуальный поиск"
+          onChange={(event) => {
+            const value = event.target.value
+            setSearchQuery(value)
+            if (aiMode && value.trim() === '') {
+              setAiMode(false)
+              setSmartResponse(null)
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              void submitSearch()
+            }
+          }}
+          placeholder={aiMode ? 'Спросите Русин AI о путешествии...' : 'Поиск городов, мест, билетов'}
+          aria-label={aiMode ? 'Запрос к Русин AI' : 'Поиск по каталогу'}
         />
-        <button className="smart-search-submit" type="submit">
+        <button
+          className={aiMode ? 'smart-search-submit active' : 'smart-search-submit'}
+          type="button"
+          aria-pressed={aiMode}
+          aria-label={aiMode ? 'Выключить режим Русин AI' : 'Включить режим Русин AI'}
+          onClick={() => {
+            setAiMode((current) => !current)
+            setSmartResponse(null)
+            searchInputRef.current?.focus()
+          }}
+        >
           <b>{smartLoading ? '...' : 'Русин AI'}</b>
         </button>
       </form>
 
-      {smartResult && (
-        <div className="smart-search-result" role="status">
+      {aiMode && smartLoading && (
+        <div className="smart-search-result" role="status" aria-live="polite">
           <Sparkles size={17} />
-          <p>{smartResult}</p>
+          <p>Русин AI подбирает ответ…</p>
         </div>
       )}
 
+      {smartResponse && (
+        <section className="smart-search-result smart-search-card" role="status" aria-live="polite">
+          <div className="smart-result-head">
+            <Sparkles size={17} />
+            <strong>{smartResponse.title}</strong>
+          </div>
+          <p>{smartResponse.summary}</p>
+          {smartResponse.variants.length > 0 && (
+            <div className="smart-result-variants">
+              {smartResponse.variants.map((variant, index) => (
+                <button
+                  className="smart-result-variant"
+                  type="button"
+                  key={`${variant.title}-${index}`}
+                  onClick={() => {
+                    setSearchQuery(variant.title)
+                    setAiMode(false)
+                    setSmartResponse(null)
+                    searchInputRef.current?.focus()
+                  }}
+                >
+                  {variant.category && <span>{variant.category}</span>}
+                  <strong>{variant.title}</strong>
+                  {variant.description && <small>{variant.description}</small>}
+                </button>
+              ))}
+            </div>
+          )}
+          {(smartResponse.budget || smartResponse.duration) && (
+            <div className="smart-result-meta">
+              {smartResponse.duration && <span>{smartResponse.duration}</span>}
+              {smartResponse.budget && <span>{smartResponse.budget}</span>}
+            </div>
+          )}
+          {smartResponse.canPlan && (
+            <button className="smart-plan-button" type="button" onClick={onStart}>
+              Перейти к планированию <ArrowRight size={12} />
+            </button>
+          )}
+        </section>
+      )}
+
       <div className="chips">
-        {['Все', 'Города', 'Событие', 'Достопримечательность'].map((category) => (
+        {HOME_FILTERS.map((category) => (
           <button
             key={category}
             className={activeCategory === category ? 'chip active' : 'chip'}
@@ -452,76 +693,152 @@ function HomePage({
         ))}
       </div>
 
-      <article className="hero-card" style={{ backgroundImage: `url(${spb})` }} title={photoCredit(spbPhoto)}>
-        <button className="hero-open" type="button" aria-label="Составить маршрут: Санкт-Петербург" onClick={onStart} />
-        <span className="glass-tag">Архитектура</span>
-        <button
-          className="heart-float"
-          type="button"
-          aria-label={isPlaceFavorite('Санкт-Петербург') ? 'Убрать из избранного' : 'В избранное'}
-          onClick={(event) => {
-            event.stopPropagation()
-            onToggleFavorite('place', 'Санкт-Петербург')
-          }}
-        >
-          <Heart size={14} fill={isPlaceFavorite('Санкт-Петербург') ? 'currentColor' : 'none'} />
-        </button>
-        <div className="hero-copy">
-          <small>СЕВЕРНАЯ СТОЛИЦА РОССИИ</small>
-          <strong><span>Санкт</span><i>-</i><span>Петербург</span></strong>
-          <div className="hero-meta">
-            <span className="hero-pill">Бюджет ~12.000₽</span>
-            <span className="hero-pill"><CalendarDays size={10} />3-5 дней</span>
-          </div>
-        </div>
-      </article>
-
-      <div className="section-heading">
-        <h2>Рекомендации Русин</h2>
-        <button type="button" onClick={() => setActiveCategory('Все')}>Всё <ArrowRight size={12} /></button>
-      </div>
-      <div className="recommendations">
-        {recommendations.map((item) => (
-          <article className="recommendation" key={item.title} style={{ backgroundImage: cardBackground(item.image) }} title={photoCredit(CITY_PHOTOS[item.title])}>
-            <button className="recommendation-open" type="button" aria-label={`Составить маршрут: ${item.title}`} onClick={onStart} />
-            <span className="glass-tag">{item.category}</span>
-            <button
-              className="recommend-heart"
-              type="button"
-              aria-label={isPlaceFavorite(item.title) ? `Убрать ${item.title} из избранного` : `Добавить ${item.title} в избранное`}
-              onClick={() => onToggleFavorite('place', item.title)}
-            >
-              <Heart size={12} fill={isPlaceFavorite(item.title) ? 'currentColor' : 'none'} />
-            </button>
-            <div><strong>{item.title}</strong><small>{item.description}</small></div>
-          </article>
-        ))}
-        {activeCategory === 'Событие' && (
-          <div className="recommendation-empty">Пока нет рекомендаций в этой категории</div>
-        )}
-      </div>
-
-      {(activeCategory === 'Все' || activeCategory === 'Достопримечательность') && (
+      {isCatalogSearch ? (
+        <section className="catalog-search-results" aria-label="Результаты поиска по каталогу">
+          {catalogMatches.length > 0 ? (
+            <>
+              <div className="catalog-results-heading">
+                <h2>Результаты поиска</h2>
+                <span>{catalogMatches.length}</span>
+              </div>
+              <div className="catalog-result-list">
+                {catalogMatches.map((entry) => (
+                  <button
+                    className="catalog-result-card"
+                    type="button"
+                    key={entry.id}
+                    onClick={() => openCatalogEntry(entry)}
+                  >
+                    <span>{entry.category}</span>
+                    <strong>{entry.title}</strong>
+                    <small>{entry.description}</small>
+                    {(entry.budget || entry.duration) && (
+                      <em className="catalog-result-meta">
+                        {[entry.budget, entry.duration].filter(Boolean).join(' · ')}
+                      </em>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="catalog-empty" role="status">
+              К сожалению, по вашему запросу {searchQuery.trim()} нет информации в каталоге приложения. Попробуйте изменить запрос, выбрать другую категорию или воспользуйтесь кнопкой “Русин AI” для расширенного поиска.
+            </div>
+          )}
+        </section>
+      ) : (
         <>
-          <div className="section-heading">
-            <h2>Места · {selectedCity}</h2>
-            <button type="button" onClick={onStart}>Маршрут <ArrowRight size={12} /></button>
-          </div>
-          <div className="places-grid">
-            {places.map((place) => (
-              <button className="place-card" type="button" key={place.id} onClick={onStart}>
-                <span className="place-card-category">{place.category}</span>
-                <strong>{place.title}</strong>
+          {showHero && (
+            <article className="hero-card" style={{ backgroundImage: `url(${spb})` }} title={photoCredit(spbPhoto)}>
+              <button className="hero-open" type="button" aria-label="Составить маршрут: Санкт-Петербург" onClick={onStart} />
+              <span className="glass-tag">Архитектура</span>
+              <button
+                className="heart-float"
+                type="button"
+                aria-label={isPlaceFavorite('Санкт-Петербург') ? 'Убрать из избранного' : 'В избранное'}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onToggleFavorite('place', 'Санкт-Петербург')
+                }}
+              >
+                <Heart size={14} fill={isPlaceFavorite('Санкт-Петербург') ? 'currentColor' : 'none'} />
               </button>
-            ))}
-            {placesLoading && places.length === 0 && (
-              <div className="recommendation-empty">Загружаем места…</div>
-            )}
-            {!placesLoading && places.length === 0 && (
-              <div className="recommendation-empty">Для этого города места пока не загружены</div>
-            )}
-          </div>
-          {placesSource && <small className="places-note">Источники: {placesSource}</small>}
+              <div className="hero-copy">
+                <small>СЕВЕРНАЯ СТОЛИЦА РОССИИ</small>
+                <strong><span>Санкт</span><i>-</i><span>Петербург</span></strong>
+                <div className="hero-meta">
+                  <span className="hero-pill">Бюджет ~12.000₽</span>
+                  <span className="hero-pill"><CalendarDays size={10} />3-5 дней</span>
+                </div>
+              </div>
+            </article>
+          )}
+
+          {showRecommendations && (
+            <>
+              <div className="section-heading">
+                <h2>Рекомендации Русин</h2>
+                <button type="button" onClick={() => setActiveCategory('Все')}>Всё <ArrowRight size={12} /></button>
+              </div>
+              <div className="recommendations">
+                {recommendations.map((item) => (
+                  <article className="recommendation" key={item.title} style={{ backgroundImage: cardBackground(item.image) }} title={photoCredit(CITY_PHOTOS[item.title])}>
+                    <button className="recommendation-open" type="button" aria-label={`Составить маршрут: ${item.title}`} onClick={onStart} />
+                    <span className="glass-tag">{item.category}</span>
+                    <button
+                      className="recommend-heart"
+                      type="button"
+                      aria-label={isPlaceFavorite(item.title) ? `Убрать ${item.title} из избранного` : `Добавить ${item.title} в избранное`}
+                      onClick={() => onToggleFavorite('place', item.title)}
+                    >
+                      <Heart size={12} fill={isPlaceFavorite(item.title) ? 'currentColor' : 'none'} />
+                    </button>
+                    <div><strong>{item.title}</strong><small>{item.description}</small></div>
+                  </article>
+                ))}
+                {recommendations.length === 0 && (
+                  <div className="recommendation-empty">Пока нет рекомендаций в этой категории</div>
+                )}
+              </div>
+            </>
+          )}
+
+          {showPlaces && (
+            <>
+              <div className="section-heading">
+                <h2>{activeCategory === 'Локации' ? 'Локации' : 'Места'} · {selectedCity}</h2>
+                <button type="button" onClick={onStart}>Маршрут <ArrowRight size={12} /></button>
+              </div>
+              <div className="places-grid">
+                {visiblePlaces.map((place) => (
+                  <button className="place-card" type="button" key={place.id} onClick={onStart}>
+                    <span className="place-card-category">{place.category}</span>
+                    <strong>{place.title}</strong>
+                  </button>
+                ))}
+                {placesLoading && visiblePlaces.length === 0 && (
+                  <div className="recommendation-empty">Загружаем места…</div>
+                )}
+                {!placesLoading && visiblePlaces.length === 0 && (
+                  <div className="recommendation-empty">
+                    {activeCategory === 'Все' ? 'Для этого города места пока не загружены' : 'В этой категории мест пока нет'}
+                  </div>
+                )}
+              </div>
+              {placesSource && <small className="places-note">Источники: {placesSource}</small>}
+            </>
+          )}
+
+          {showEvents && (
+            <>
+              <div className="section-heading">
+                <h2>События · {selectedCity}</h2>
+                <button type="button" onClick={onStart}>Маршрут <ArrowRight size={12} /></button>
+              </div>
+              <div className="places-grid">
+                {events.map((event) => (
+                  <button className="place-card event-card" type="button" key={event.id} onClick={onStart}>
+                    <span className="place-card-category">{event.category}</span>
+                    <strong>{event.title}</strong>
+                    <small className="event-dates">{formatEventDates(event.startDate, event.endDate)}</small>
+                  </button>
+                ))}
+                {eventsLoading && events.length === 0 && (
+                  <div className="recommendation-empty">Загружаем события…</div>
+                )}
+                {!eventsLoading && events.length === 0 && (
+                  <div className="recommendation-empty">События для этого города пока не загружены</div>
+                )}
+              </div>
+            </>
+          )}
+
+          {activeCategory === 'Билеты' && (
+            <div className="recommendation-empty tickets-empty">
+              Билеты подбираются на экране предложений после выбора города, дат и состава компании.
+            </div>
+          )}
         </>
       )}
     </main>
@@ -2229,12 +2546,13 @@ function App() {
     setScreen('itinerary')
   }
 
-  const handleSmartSearch = async (query: string) => {
-    const cityNames = ['Москва', 'Санкт-Петербург', 'Казань', 'Сочи', 'Владивосток', 'Калининград']
-    const detectedCity = cityNames.find((cityName) => {
-      const normalizedQuery = query.toLocaleLowerCase('ru-RU')
-      return normalizedQuery.includes(cityName.toLocaleLowerCase('ru-RU'))
-    })
+  const handleSmartSearch = async (query: string, catalog: CatalogEntry[]): Promise<SmartSearchResponse> => {
+    const normalizedQuery = normalizeSearchText(query)
+    const detectedCity = catalog.find((entry) =>
+      entry.kind === 'city' && normalizedQuery.includes(normalizeSearchText(entry.title)),
+    )?.title || CITY_OPTIONS.find((cityName) =>
+      normalizedQuery.includes(normalizeSearchText(cityName)),
+    )
     const smartPreferences = {
       ...appState.preferences,
       city: detectedCity || appState.preferences.city,
@@ -2242,45 +2560,42 @@ function App() {
       transportModes: [...appState.preferences.transportModes],
     }
 
-    setAppState((current) => ({
-      ...current,
-      preferences: smartPreferences,
-    }))
-
-    const result = await generateItinerary(
-      smartPreferences,
-      {
-        hotel: appState.selections.hotel,
-        ticket: appState.selections.ticket,
-      },
-      query,
-    )
-    if (result.data?.generated) {
-      const answer = result.data.generated.summary
-      const normalized = query.trim()
-      const trip: SavedTrip = {
-        id: crypto.randomUUID(),
-        createdAt: new Date().toISOString(),
-        preferences: {
-          ...smartPreferences,
-        },
-        selections: {
-          hotel: null,
-          ticket: null,
-        },
-        generatedRoute: result.data.generated,
-      }
+    if (smartPreferences.city !== appState.preferences.city) {
       setAppState((current) => ({
         ...current,
-        trips: [trip, ...current.trips],
-        activeTripId: trip.id,
+        preferences: smartPreferences,
       }))
-      if (backendAvailable) void createTrip(trip)
-      setItineraryOrigin('home')
-      setScreen('itinerary')
-      return normalized ? `${normalized}: ${answer}` : answer
     }
-    return `Запрос «${query}» принят. Уточните город, даты и интересы для точного маршрута.`
+
+    const result = await requestSmartSearch({
+      query,
+      city: smartPreferences.city,
+      catalog: catalog.slice(0, 80).map((entry) => ({
+        title: entry.title,
+        category: entry.category,
+        description: entry.description,
+        city: entry.city,
+        tags: entry.tags.slice(0, 8),
+        budget: entry.budget ?? null,
+        duration: entry.duration ?? null,
+      })),
+    })
+
+    if (result.data && typeof result.data.title === 'string' && typeof result.data.summary === 'string' && result.data.summary.trim()) {
+      return {
+        title: result.data.title,
+        summary: result.data.summary,
+        variants: Array.isArray(result.data.variants) ? result.data.variants : [],
+        budget: result.data.budget ?? null,
+        duration: result.data.duration ?? null,
+        canPlan: result.data.canPlan !== false,
+        insufficient: result.data.insufficient,
+        offTopic: result.data.offTopic,
+        source: result.data.source ?? 'ai',
+      }
+    }
+
+    return buildLocalSmartResponse(query, smartPreferences.city, catalog)
   }
 
   useEffect(() => {

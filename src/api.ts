@@ -1,4 +1,5 @@
 import type { AppState, FavoriteItem, GeneratedRoute, SavedTrip, TripPreferences } from './appState'
+import type { SmartSearchCatalogItem, SmartSearchResponse } from './smartSearch'
 
 export const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || ''
 
@@ -163,6 +164,35 @@ export type HomePlace = {
   title: string
   category: string
   provider?: string
+}
+
+export type HomeEvent = {
+  id: string
+  city: string
+  title: string
+  category: string
+  startDate: string
+  endDate: string
+  provider?: string
+  sourceUrl?: string
+}
+
+export async function fetchEvents(city: string) {
+  return request<{
+    city: string
+    events: HomeEvent[]
+  }>(`/api/events?city=${encodeURIComponent(city)}`)
+}
+
+export async function requestSmartSearch(payload: {
+  query: string
+  city: string
+  catalog: SmartSearchCatalogItem[]
+}) {
+  return request<SmartSearchResponse>('/api/ai/search', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
 }
 
 export async function fetchOffers(preferences: TripPreferences) {
