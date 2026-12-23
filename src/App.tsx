@@ -2015,6 +2015,10 @@ function ProfilePage({
         {authMessage && <p className="profile-auth-message">{authMessage}</p>}
         {!backendAvailable && <p className="profile-auth-message">Backend сейчас недоступен. Данные остаются на устройстве.</p>}
       </section>
+      <details className="profile-docs">
+        <summary>Документация</summary>
+        <p>Реклама. ООО «Новые Туристические Технологии», ИНН: 7724929270</p>
+      </details>
     </main>
   )
 }
