@@ -1544,11 +1544,11 @@
 }
 .summary-row small {
   color: #626262;
-  font: 300 11px/15.4px "Unbounded", sans-serif;
+  font: 400 11px/15.4px "Unbounded", sans-serif;
 }
 .summary-row em {
   color: #626262;
-  font: 300 10px/14px "Unbounded", sans-serif;
+  font: 400 10px/14px "Unbounded", sans-serif;
   font-style: normal;
 }
 .summary-pencil {
