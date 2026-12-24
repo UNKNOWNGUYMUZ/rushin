@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -34,6 +34,7 @@ import {
   MapPin,
   CalendarDays,
   X,
+  BookOpen,
 } from 'lucide-react'
 import {
   initialOfferSelections,
@@ -94,6 +95,7 @@ type Screen =
   | 'routes'
   | 'favorites'
   | 'profile'
+  | 'documentation'
 
 const spbPhoto = CITY_PHOTOS['Санкт-Петербург']
 const spb = spbPhoto.src
@@ -2468,6 +2470,7 @@ function ProfilePage({
   onSearch,
   onRoutes,
   onFavorites,
+  onDocs,
   routeCount,
   favoriteCount,
   backendAvailable,
@@ -2480,6 +2483,7 @@ function ProfilePage({
   onSearch: () => void
   onRoutes: () => void
   onFavorites: () => void
+  onDocs: () => void
   routeCount: number
   favoriteCount: number
   backendAvailable: boolean
@@ -2560,21 +2564,404 @@ function ProfilePage({
         {authMessage && <p className="profile-auth-message">{authMessage}</p>}
         {!backendAvailable && <p className="profile-auth-message">Backend сейчас недоступен. Данные остаются на устройстве.</p>}
       </section>
-      <details className="profile-docs">
-        <summary>Документация</summary>
-        <p>Реклама. ООО «Новые Туристические Технологии», ИНН: 7724929270</p>
-        <p>Фотографии городов — Wikimedia Commons:</p>
-        <ul className="photo-credits">
-          {CITY_PHOTO_LIST.map((photo) => (
-            <li key={photo.city}>
-              <a href={photo.sourceUrl} target="_blank" rel="noopener noreferrer">{photo.city}</a>
-              {' — '}{photo.author},{' '}
-              <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer">{photo.license}</a>
-            </li>
-          ))}
-        </ul>
-        <p>Фотографии отелей предоставлены сервисом Туту.</p>
-      </details>
+      <button className="profile-link profile-docs-card" type="button" onClick={onDocs}>
+        <BookOpen size={20} />
+        <span><strong>Документация</strong><small>Соглашения, лицензии и материалы проекта</small></span>
+        <ArrowRight size={18} />
+      </button>
+    </main>
+  )
+}
+
+type DocBlock =
+  | { type: 'text'; heading?: string; paragraphs: string[] }
+  | { type: 'list'; heading?: string; items: string[] }
+  | { type: 'photoCredits'; heading?: string; intro?: string; outro?: string }
+
+type DocumentationDoc = {
+  id: string
+  title: string
+  version: string
+  updated: string
+  placeholder?: boolean
+  blocks?: DocBlock[]
+}
+
+type DocumentationGroup = {
+  id: string
+  title: string
+  icon: ComponentType<{ size?: number }>
+  docs: DocumentationDoc[]
+}
+
+const DOC_VERSION = '1.0'
+const DOC_UPDATED = '24.12.2026'
+
+function doc(
+  id: string,
+  title: string,
+  blocks?: DocBlock[],
+  placeholder = false,
+): DocumentationDoc {
+  return { id, title, version: DOC_VERSION, updated: DOC_UPDATED, blocks, placeholder }
+}
+
+const DOCUMENTATION_GROUPS: DocumentationGroup[] = [
+  {
+    id: 'legal',
+    title: 'Правовая информация и соглашения',
+    icon: ClipboardList,
+    docs: [
+      doc('user-agreement', 'Пользовательское соглашение', undefined, true),
+      doc('privacy-policy', 'Политика конфиденциальности и обработки персональных данных (152-ФЗ)', undefined, true),
+      doc('vk-auth', 'Условия авторизации и синхронизации через VK ID / VK Mini App', [
+        {
+          type: 'text',
+          heading: 'Как устроена авторизация',
+          paragraphs: [
+            'В VK Mini App приложение получает launch-параметры VK и инициализируется через VK Bridge. Для показа имени и аватара запрашивается профиль VK; пароль VK приложению недоступен.',
+            'При входе по email или использовании серверного аккаунта параметры поездки, избранное и сохранённые маршруты синхронизируются через API приложения. Без авторизации данные остаются в локальном хранилище устройства.',
+            'Выход из аккаунта прекращает синхронизацию на этом устройстве. Данные, сохранённые локально, продолжают использоваться приложением.',
+          ],
+        },
+      ]),
+      doc('local-storage-consent', 'Согласие на обработку данных и использование локального хранилища устройства', undefined, true),
+      doc('ai-assistant-rules', 'Правила использования ИИ-помощника', [
+        {
+          type: 'text',
+          heading: 'Рекомендательный характер ответов',
+          paragraphs: [
+            'Ответы GigaChat и сгенерированные маршруты носят рекомендательный характер и могут содержать неточности. Проверяйте часы работы, стоимость билетов, адреса и доступность объектов перед поездкой.',
+            'ИИ-помощник не является юридической, медицинской или финансовой консультацией. Решения о поездке, покупках и бронировании принимайте самостоятельно.',
+            'Запросы к ИИ-помощнику могут передаваться в GigaChat API. Не отправляйте в запросах пароли, платёжные данные и другие секреты.',
+          ],
+        },
+      ]),
+      doc('tickets-offer', 'Условия приобретения билетов / оферта и правила возврата', undefined, true),
+      doc('notifications-rules', 'Правила уведомлений', [
+        {
+          type: 'text',
+          heading: 'Уведомления в приложении',
+          paragraphs: [
+            'В приложении есть раздел уведомлений (иконка колокольчика). Сейчас push-рассылки не подключены: здесь могут отображаться только информационные сообщения о новых маршрутах и партнёрских предложениях.',
+            'Отключить уведомления можно в настройках устройства или браузера, а также средствами VK Mini App.',
+          ],
+        },
+      ]),
+    ],
+  },
+  {
+    id: 'licenses',
+    title: 'Лицензии и источники данных',
+    icon: BookOpen,
+    docs: [
+      doc('open-sources', 'Реестр открытых источников', [
+        {
+          type: 'list',
+          heading: 'Используемые источники',
+          items: [
+            'Wikidata — объекты, координаты и изображения (свойство P18).',
+            'Wikimedia Commons — фотографии и сведения об их лицензиях.',
+            'Госкаталог Музейного фонда РФ (goskatalog) — данные музеев.',
+            'OpenStreetMap / Nominatim — места, если Wikidata недоступен.',
+            'ЕГРОКН — объекты культурного наследия при наличии выгрузки.',
+            'Culture.RU и PRO.Культура.РФ — события при наличии доступа.',
+            'Туту и Travelpayouts — билеты, направления и отели в рамках партнёрских интеграций.',
+            'GigaChat API — генерация маршрутов и обогащение карточек.',
+          ],
+        },
+        {
+          type: 'text',
+          paragraphs: [
+            'Часть источников может быть отключена при отсутствии ключей или доступа. В интерфейсе показываются только фактически полученные данные и честные пометки об их отсутствии.',
+          ],
+        },
+      ]),
+      doc('photo-licenses', 'Лицензии на фотографии и контент', [
+        {
+          type: 'text',
+          paragraphs: [
+            'Фотографии городов загружены с Wikimedia Commons и используются по лицензиям Public Domain, CC0, CC BY и CC BY-SA с указанием авторов.',
+          ],
+        },
+        {
+          type: 'photoCredits',
+          heading: 'Фотографии городов',
+          outro: 'Фотографии отелей предоставлены сервисом Туту. Фотографии мест, полученные через Wikidata P18, используют лицензии Wikimedia Commons; автор и лицензия указаны в детальной карточке места.',
+        },
+      ]),
+      doc('open-software', 'Сведения об открытом ПО и библиотеках', [
+        {
+          type: 'list',
+          heading: 'Основные библиотеки',
+          items: [
+            'React и React DOM — интерфейс приложения.',
+            'Vite и TypeScript — сборка и проверка типов.',
+            'Express — API-сервер.',
+            'lucide-react — иконки интерфейса.',
+            'VK Bridge и VKUI — интеграция с VK Mini App.',
+            'Fontsource: Unbounded, Montserrat, Geologica — шрифты.',
+            'bcryptjs, cors, dotenv — серверные утилиты.',
+          ],
+        },
+        {
+          type: 'text',
+          paragraphs: [
+            'Библиотеки распространяются по открытым лицензиям (MIT, ISC, SIL OFL и другим); актуальные условия указаны в лицензиях соответствующих пакетов.',
+          ],
+        },
+      ]),
+      doc('ai-services', 'Правила использования ИИ-сервисов (GigaChat API)', [
+        {
+          type: 'text',
+          paragraphs: [
+            'GigaChat API используется на сервере приложения для генерации маршрутов, ответов «Русин AI» и обогащения карточек бюджетом и длительностью.',
+            'Ключи доступа хранятся только на сервере и не передаются в клиент. Без настроенных ключей приложение использует локальные шаблоны и фолбэки.',
+            'Ответы GigaChat носят рекомендательный характер; проверяйте фактические данные перед поездкой.',
+          ],
+        },
+      ]),
+    ],
+  },
+  {
+    id: 'help',
+    title: 'Справка и пользовательская документация',
+    icon: Compass,
+    docs: [
+      doc('user-guide', 'Руководство пользователя', [
+        {
+          type: 'list',
+          heading: 'Основные действия',
+          items: [
+            'Выберите город в шапке главного экрана.',
+            'Ищите города, места, события и билеты через поиск или фильтры категорий.',
+            'Включите режим «Русин AI», чтобы задать вопрос о путешествии; повторное нажатие возвращает обычный поиск.',
+            'Пройдите мастер планирования: город и даты, интересы, темп, бюджет и пожелания.',
+            'Выберите жильё и билеты на экране предложений.',
+            'Свайпните кнопку «Сгенерировать маршрут» вправо до конца.',
+            'В плане по дням переключайте даты кнопками под заголовком «План на N дней»; по умолчанию открыт первый день.',
+          ],
+        },
+        {
+          type: 'text',
+          paragraphs: [
+            'Сохранённые маршруты доступны в профиле в разделе «Мои маршруты», избранные места — в «Избранном». На экране маршрута можно сохранить план офлайн и поделиться им.',
+          ],
+        },
+      ]),
+      doc('faq', 'Частые вопросы (FAQ)', [
+        {
+          type: 'text',
+          paragraphs: [
+            'Почему цены на билеты и отели иногда не указаны? Данные приходят из партнёрских сервисов; если источник недоступен или цена не подтверждена, приложение показывает «цена не подтверждена».',
+            'Откуда берутся фотографии мест? Из Wikidata P18 и Wikimedia Commons с разрешёнными лицензиями. Если легального фото нет, показывается брендированный плейсхолдер.',
+            'Почему маршрут ИИ может отличаться от реального расписания? GigaChat формирует рекомендацию; часы работы, цены и билеты проверяйте перед поездкой.',
+            'Что хранится на устройстве? Настройки поездки, избранное, сохранённые маршруты, офлайн-план и служебные данные интерфейса.',
+            'Можно ли пользоваться без входа? Да, основные функции и локальное сохранение доступны без аккаунта; вход нужен для синхронизации.',
+          ],
+        },
+      ]),
+      doc('data-storage', 'Политика хранения данных', [
+        {
+          type: 'text',
+          heading: 'На устройстве',
+          paragraphs: [
+            'В localStorage хранится состояние приложения (ключ rusin-app-state-v1): параметры поездки, избранное, сохранённые маршруты, активный маршрут и настройки интерфейса, а также офлайн-копии маршрутов.',
+          ],
+        },
+        {
+          type: 'text',
+          heading: 'В аккаунте',
+          paragraphs: [
+            'При входе параметры поездки, избранное и маршруты синхронизируются с сервером приложения. На сервере данные хранятся в SQLite; для авторизованных пользователей хранятся email и хеш пароля.',
+            'Данные банковских карт приложение не собирает и не хранит. Очистить локальные данные можно очисткой данных сайта или приложения; серверные данные удаляются по запросу в поддержку.',
+          ],
+        },
+      ]),
+      doc('moderation', 'Правила модерации пользовательского контента', [
+        {
+          type: 'text',
+          paragraphs: [
+            'Сохранённые маршруты и избранное сейчас являются личными данными пользователя и не публикуются в общем доступе. Публикация маршрутов и пользовательский контент в приложении не предусмотрены.',
+            'Если функции публикации появятся, правила модерации будут опубликованы в этом разделе.',
+          ],
+        },
+      ]),
+    ],
+  },
+  {
+    id: 'technical',
+    title: 'Техническая документация проекта',
+    icon: Building2,
+    docs: [
+      doc('architecture', 'Архитектура приложения', [
+        {
+          type: 'text',
+          paragraphs: [
+            'Клиент — React + Vite; приложение работает как VK Mini App и как статическое веб-приложение (ruseen.ru, GitHub Pages). Адрес API берётся из runtime-config.json.',
+            'API — Express/Node.js на VPS (api.ruseen.ru), хранит данные в SQLite, подключает GigaChat и внешние источники (Wikidata, Wikimedia Commons, goskatalog, Culture.RU, Туту и другие).',
+            'Серверные ключи и токены хранятся в переменных окружения; клиент обращается к API по HTTPS.',
+          ],
+        },
+      ]),
+      doc('data-catalog', 'Описание источников данных и схемы каталога', [
+        {
+          type: 'text',
+          paragraphs: [
+            'Города — фиксированный список направлений; места и события загружаются по выбранному городу через /api/places и /api/events.',
+            'Карточка места содержит полное название, краткое отображаемое название, категорию, источник, фото и атрибуцию (автор, лицензия, ссылка).',
+            'Карточки каталога дополняются бюджетом и длительностью: сервер запрашивает оценку у GigaChat и при недоступности использует локальный фолбэк.',
+            'Предложения по билетам и жилью формируются на /api/offers из партнёрских данных и оценок.',
+          ],
+        },
+      ]),
+      doc('build-status', 'Версия сборки, changelog и статус сервисов', [
+        {
+          type: 'list',
+          heading: 'Состояние на 24.12.2026',
+          items: [
+            'Клиент: production-сборка ruseen.ru (GitHub Pages).',
+            'API: api.ruseen.ru (VPS), доступность зависит от состояния сервера.',
+            'GigaChat: используется при заданных GIGACHAT_CLIENT_ID и GIGACHAT_CLIENT_SECRET; без ключей работают локальные фолбэки.',
+            'Внешние источники: Wikidata и Wikimedia Commons подключены; часть остальных зависит от ключей и доступности сети.',
+          ],
+        },
+        {
+          type: 'list',
+          heading: 'Последние изменения',
+          items: [
+            'Добавлены легальные фото мест, краткие названия и источники под заголовками разделов.',
+            'Улучшена навигация по дням маршрута и вёрстка кнопок дат.',
+            'Раздел документации вынесен в отдельный экран профиля.',
+          ],
+        },
+      ]),
+      doc('contacts', 'Контакты поддержки и реквизиты оператора', [
+        {
+          type: 'text',
+          paragraphs: [
+            'Оператор и владелец приложения: ООО «Новые Туристические Технологии», ИНН 7724929270.',
+            'Поддержка: contact@ruseen.ru.',
+            'Реклама. ООО «Новые Туристические Технологии», ИНН: 7724929270.',
+          ],
+        },
+      ]),
+    ],
+  },
+]
+
+function findDocumentationDoc(id: string) {
+  for (const group of DOCUMENTATION_GROUPS) {
+    const found = group.docs.find((item) => item.id === id)
+    if (found) return { group, doc: found }
+  }
+  return null
+}
+
+function DocumentationPage({ onBack }: { onBack: () => void }) {
+  const [selectedDocId, setSelectedDocId] = useState<string | null>(null)
+  const pageRef = useRef<HTMLElement | null>(null)
+  const selected = selectedDocId ? findDocumentationDoc(selectedDocId) : null
+  const selectedDoc = selected?.doc ?? null
+  const selectedGroupTitle = selected?.group.title ?? ''
+
+  useEffect(() => {
+    pageRef.current?.scrollTo({ top: 0, behavior: 'auto' })
+  }, [selectedDocId])
+
+  return (
+    <main className="page documentation-page" ref={pageRef}>
+      <header className="routes-header documentation-header">
+        <button
+          className="icon-button"
+          type="button"
+          onClick={() => {
+            if (selectedDocId) setSelectedDocId(null)
+            else onBack()
+          }}
+          aria-label={selectedDocId ? 'К списку документов' : 'Назад к профилю'}
+        >
+          <ArrowLeft size={22} />
+        </button>
+        <span>Документация</span>
+        <div className="profile-header-icon" aria-hidden="true"><BookOpen size={20} /></div>
+      </header>
+
+      {selectedDoc ? (
+        <article className="doc-detail">
+          <button className="doc-detail-back" type="button" onClick={() => setSelectedDocId(null)}>
+            <ArrowLeft size={14} /> К списку документов
+          </button>
+          <span className="doc-detail-category">{selectedGroupTitle}</span>
+          <h1>{selectedDoc.title}</h1>
+          <div className="doc-detail-meta">Версия {selectedDoc.version} · обновлено {selectedDoc.updated}</div>
+          {selectedDoc.blocks ? (
+            <div className="doc-detail-body">
+              {selectedDoc.blocks.map((block, index) => (
+                <section className="doc-block" key={`${selectedDoc.id}-${index}`}>
+                  {block.heading && <h3>{block.heading}</h3>}
+                  {block.type === 'text' && block.paragraphs.map((paragraph, paragraphIndex) => (
+                    <p key={paragraphIndex}>{paragraph}</p>
+                  ))}
+                  {block.type === 'list' && (
+                    <ul>
+                      {block.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}
+                    </ul>
+                  )}
+                  {block.type === 'photoCredits' && (
+                    <>
+                      {block.intro && <p>{block.intro}</p>}
+                      <ul className="doc-credits">
+                        {CITY_PHOTO_LIST.map((photo) => (
+                          <li key={photo.city}>
+                            <a href={photo.sourceUrl} target="_blank" rel="noopener noreferrer">{photo.city}</a>
+                            {' — '}{photo.author},{' '}
+                            <a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer">{photo.license}</a>
+                          </li>
+                        ))}
+                      </ul>
+                      {block.outro && <p>{block.outro}</p>}
+                    </>
+                  )}
+                </section>
+              ))}
+            </div>
+          ) : (
+            <div className="doc-placeholder">
+              Раздел в подготовке
+              <span>Документ появится в одном из ближайших обновлений.</span>
+            </div>
+          )}
+        </article>
+      ) : (
+        <>
+          <p className="documentation-intro">Соглашения, лицензии и материалы проекта. Выберите документ, чтобы открыть его.</p>
+          <div className="doc-groups">
+            {DOCUMENTATION_GROUPS.map((group) => {
+              const GroupIcon = group.icon
+              return (
+                <section className="doc-group" key={group.id}>
+                  <div className="doc-group-heading">
+                    <span className="doc-group-icon"><GroupIcon size={16} /></span>
+                    <h2>{group.title}</h2>
+                  </div>
+                  <div className="doc-list">
+                    {group.docs.map((item) => (
+                      <button className="doc-row" type="button" key={item.id} onClick={() => setSelectedDocId(item.id)}>
+                        <span className="doc-row-copy">
+                          <strong>{item.title}</strong>
+                          <small>{item.placeholder ? 'Раздел в подготовке' : `Версия ${item.version} · обновлено ${item.updated}`}</small>
+                        </span>
+                        <ArrowRight size={16} />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+        </>
+      )}
     </main>
   )
 }
@@ -2594,8 +2981,8 @@ function App() {
   const [vkUser, setVkUser] = useState<VkUser | null>(null)
   const activeTrip = appState.trips.find((trip) => trip.id === appState.activeTripId)
   const offerCards = useMemo(() => buildOfferCards(offers, appState.preferences), [offers, appState.preferences])
-  const showBottomNav = ['home', 'routes', 'itinerary', 'favorites', 'profile'].includes(screen)
-  const activeNavScreen = screen === 'itinerary' ? 'wizard' : screen
+  const showBottomNav = ['home', 'routes', 'itinerary', 'favorites', 'profile', 'documentation'].includes(screen)
+  const activeNavScreen = screen === 'itinerary' ? 'wizard' : screen === 'documentation' ? 'profile' : screen
 
   useEffect(() => {
     saveAppState(appState)
@@ -2946,6 +3333,7 @@ function App() {
           onSearch={startPlanning}
           onRoutes={() => setScreen('routes')}
           onFavorites={() => setScreen('favorites')}
+          onDocs={() => setScreen('documentation')}
           routeCount={appState.trips.length}
           favoriteCount={appState.favorites.length}
           backendAvailable={backendAvailable}
@@ -2955,6 +3343,9 @@ function App() {
           onLogout={handleLogout}
           authMessage={authMessage}
         />
+      )}
+      {screen === 'documentation' && (
+        <DocumentationPage onBack={() => setScreen('profile')} />
       )}
       {showBottomNav && <BottomNav
         active={activeNavScreen}
