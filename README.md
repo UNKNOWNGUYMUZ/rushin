@@ -43,6 +43,10 @@ API доступен на `http://127.0.0.1:3001`. SQLite не требует о
 
 Единственный LLM-провайдер. Без ключей `/api/ai/generate` возвращает локальную сборку маршрута на основе ML-подбора (source: "local"). С ключами маршрут пишет GigaChat (source: "gigachat").
 
+## Партнёрские ссылки
+
+Отельный партнёр — Яндекс Путешествия (`YANDEX_TRAVEL_URL`), партнёрский переход формируется с `TRAVELPAYOUTS_MARKER`. Старая переменная `PARTNER_HOTELS_URL` не используется и удалена из `.env.example`. Билеты — Туту (`TUTU_AFFILIATE_URL`).
+
 ```dotenv
 GIGACHAT_CLIENT_ID=<Client ID из личного кабинета GigaChat>
 GIGACHAT_CLIENT_SECRET=<Client Secret>

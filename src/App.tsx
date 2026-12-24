@@ -2622,6 +2622,7 @@ function App() {
     offerTitle: string,
     event: MouseEvent<HTMLAnchorElement>,
   ) => {
+    event.preventDefault()
     void vkHaptic('light')
     void trackPartnerClick(partner.category, partner.name, offerTitle)
     const searchResult = await getPartnerSearchUrl({
@@ -2634,9 +2635,10 @@ function App() {
     })
     const targetUrl = searchResult.data?.url || partner.url
     if (isVkMiniApp()) {
-      event.preventDefault()
       await openVkLink(targetUrl)
+      return
     }
+    window.location.assign(targetUrl)
   }
 
   return (

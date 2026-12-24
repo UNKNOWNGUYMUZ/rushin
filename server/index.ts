@@ -282,8 +282,8 @@ app.get('/api/health', (_req, res) => {
 const partnerCatalog = [
   {
     category: 'hotel',
-    name: 'Booking.com',
-    url: process.env.PARTNER_HOTELS_URL || 'https://www.booking.com/',
+    name: 'Яндекс Путешествия',
+    url: process.env.YANDEX_TRAVEL_URL || 'https://travel.yandex.ru/',
   },
   {
     category: 'ticket',
