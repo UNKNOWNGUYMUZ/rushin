@@ -1713,6 +1713,13 @@ type TicketLeg = {
   arrivalDate: string
   arrivalStation: string
   duration: string
+  trainLabel?: string
+  price?: string | null
+}
+
+type TicketComparison = {
+  label: string
+  benchmarkLabel: string
 }
 
 type TicketCard = {
@@ -1720,6 +1727,9 @@ type TicketCard = {
   price: string | null
   amount: number | null
   legs: TicketLeg[]
+  isTransfer: boolean
+  transferLabel: string | null
+  comparison: TicketComparison | null
 }
 
 type OfferCards = { hotels: HotelCard[]; tickets: TicketCard[] }
@@ -1744,24 +1754,79 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
       image: stay.image ?? null,
     }
   })
-  const tickets: TicketCard[] = (offers?.tickets ?? []).slice(0, 3).map((ticket) => {
+  const ticketList = offers?.tickets ?? []
+  const directTrainAmounts = [...new Set(
+    ticketList
+      .filter((ticket) => ticket.mode === 'train' && !ticket.hasTransfers && ticket.pricePerPerson !== null)
+      .map((ticket) => (ticket.pricePerPerson as number) * guests),
+  )].sort((a, b) => a - b)
+  const directBenchmark = directTrainAmounts.length ? directTrainAmounts[0] : null
+  const directBenchmarkLabel = directTrainAmounts.length
+    ? `Прямые поезда: ${directTrainAmounts.map((value) => formatRubles(value)).join(' / ')}`
+    : ''
+  const tickets: TicketCard[] = ticketList.slice(0, 3).map((ticket) => {
     const amount = ticket.pricePerPerson === null ? null : ticket.pricePerPerson * guests
-    const duration = ticket.source === 'travelpayouts' || ticket.source === 'tutu-prices'
-      ? formatDurationShort(ticket.durationMinutes)
-      : ticket.source === 'tutu-directions' ? 'на Туту' : ''
+    const isTransfer = Boolean(ticket.hasTransfers || (ticket.legs?.length ?? 0) > 1)
+    const rawLegs = ticket.legs?.length
+      ? ticket.legs
+      : [{
+          fromStation: ticket.fromStation,
+          toStation: ticket.toStation,
+          departTime: ticket.departTime,
+          arriveTime: ticket.arriveTime,
+          departDayOffset: 0,
+          arriveDayOffset: 0,
+          durationMinutes: ticket.durationMinutes ?? null,
+          pricePerPerson: ticket.pricePerPerson,
+        }]
+    const legs: TicketLeg[] = rawLegs.map((leg) => {
+      const legAmount = leg.pricePerPerson === null || leg.pricePerPerson === undefined
+        ? null
+        : leg.pricePerPerson * guests
+      const duration = leg.durationMinutes
+        ? formatDurationShort(leg.durationMinutes)
+        : !isTransfer && ticket.source === 'tutu-directions'
+          ? 'на Туту'
+          : ''
+      const trainLabel = leg.trainNumber
+        ? `Поезд ${leg.trainNumber}${leg.category ? ` · ${leg.category}` : ''}`
+        : leg.category
+          ? `Поезд · ${leg.category}`
+          : ''
+      return {
+        departure: leg.departTime,
+        departureDate: formatTripDateAtOffset(preferences.startDate, leg.departDayOffset ?? 0),
+        departureStation: leg.fromStation,
+        arrival: leg.arriveTime,
+        arrivalDate: formatTripDateAtOffset(preferences.startDate, leg.arriveDayOffset ?? 0),
+        arrivalStation: leg.toStation,
+        duration,
+        trainLabel,
+        price: isTransfer ? (legAmount === null ? null : formatRubles(legAmount)) : undefined,
+      }
+    })
+    const comparison: TicketComparison | null = isTransfer && amount !== null && directBenchmark !== null
+      ? (() => {
+          const difference = amount - directBenchmark
+          const label = difference < 0
+            ? `Экономия: ${formatRubles(Math.abs(difference))}`
+            : difference > 0
+              ? `Дороже на: ${formatRubles(difference)}`
+              : 'Цена как у прямого поезда'
+          return { label, benchmarkLabel: directBenchmarkLabel }
+        })()
+      : null
+    const transferLabel = isTransfer && (ticket.transferHub || ticket.transferMinutes)
+      ? `${ticket.transferHub ? `Пересадка: ${ticket.transferHub}` : 'Пересадка'}${ticket.transferMinutes ? ` · ожидание ${formatDurationShort(ticket.transferMinutes)}` : ''}`
+      : null
     return {
       title: ticket.title,
       price: amount === null ? null : formatRubles(amount),
       amount,
-      legs: [{
-        departure: ticket.departTime,
-        departureDate: preferences.startDate,
-        departureStation: ticket.fromStation,
-        arrival: ticket.arriveTime,
-        arrivalDate: preferences.startDate,
-        arrivalStation: ticket.toStation,
-        duration,
-      }],
+      legs,
+      isTransfer,
+      transferLabel,
+      comparison,
     }
   })
   return { hotels, tickets }
@@ -1966,28 +2031,53 @@ function OffersPage({
               <article className={isSelected ? 'ticket-card selected' : 'ticket-card'} key={ticket.title}>
                 <strong className="ticket-title">{ticket.title}</strong>
                 <div className="ticket-legs">
-                  {ticket.legs.map((leg, index) => {
-                    const date = index === 0 ? preferences.startDate : preferences.endDate
-                    const dateLabel = formatTripDateAtOffset(date, 0)
-                    return (
-                      <div className="ticket-leg" key={`${date}-${leg.departure}`}>
+                  {ticket.legs.map((leg, index) => (
+                    <div className="ticket-leg-group" key={`${leg.departureDate}-${leg.departureStation}-${index}`}>
+                      {index > 0 && ticket.transferLabel && (
+                        <div className="ticket-transfer-note">{ticket.transferLabel}</div>
+                      )}
+                      <div className={ticket.isTransfer ? 'ticket-leg transfer-leg' : 'ticket-leg'}>
                         <div className="ticket-stop">
                           <b>{leg.departure}</b>
-                          <small>{dateLabel}</small>
+                          <small>{leg.departureDate}</small>
                           <em>{leg.departureStation}</em>
                         </div>
-                        <div className="route-track"><span>{leg.duration}</span></div>
+                        <div className="route-track"><span>{leg.duration || '—'}</span></div>
                         <div className="ticket-stop arrival">
                           <b>{leg.arrival}</b>
-                          <small>{dateLabel}</small>
+                          <small>{leg.arrivalDate}</small>
                           <em>{leg.arrivalStation}</em>
                         </div>
+                        {ticket.isTransfer && (
+                          <div className="ticket-leg-meta">
+                            <span>{leg.trainLabel || 'Поезд'}</span>
+                            <span>{leg.price ? `${leg.price} на ${guestCount}` : 'цена не подтверждена'}</span>
+                          </div>
+                        )}
                       </div>
-                    )
-                  })}
+                    </div>
+                  ))}
                 </div>
+                {ticket.comparison && (
+                  <div className="ticket-economy">
+                    <strong>{ticket.comparison.label}</strong>
+                    <small>{ticket.comparison.benchmarkLabel}</small>
+                  </div>
+                )}
                 <div className="ticket-footer">
-                  <span><b>{ticket.price ?? 'цена не подтверждена'}</b><small>{ticket.price ? `на ${guestCount}` : 'источник цены не подключён'}</small></span>
+                  <span className="ticket-price">
+                    {ticket.price ? (
+                      <>
+                        <b>{ticket.isTransfer ? `Итого: ${ticket.price}` : ticket.price}</b>
+                        <small>на {guestCount} чел.</small>
+                      </>
+                    ) : (
+                      <>
+                        <b className="ticket-price-pending">Цена не подтверждена</b>
+                        <small>источник не подключён</small>
+                      </>
+                    )}
+                  </span>
                   <div className="offer-actions">
                     <button className={isFavorite('ticket', ticket.title) ? 'offer-favorite active' : 'offer-favorite'} type="button" aria-label={isFavorite('ticket', ticket.title) ? 'Убрать из избранного' : 'В избранное'} onClick={() => onToggleFavorite('ticket', ticket.title)}>
                       <Heart size={16} fill={isFavorite('ticket', ticket.title) ? 'currentColor' : 'none'} />

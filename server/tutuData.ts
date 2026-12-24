@@ -180,6 +180,59 @@ export function getTutuRailDirections(origin: string, city: string): TutuRailDir
   return directions
 }
 
+export type TutuTransferRoute = {
+  hub: string
+  first: TutuRailDirection
+  second: TutuRailDirection
+}
+
+const PREFERRED_TRANSFER_HUBS = [
+  'Хабаровск',
+  'Новосибирск',
+  'Иркутск',
+  'Красноярск',
+  'Екатеринбург',
+  'Омск',
+  'Чита',
+  'Улан-Удэ',
+]
+
+export function findTutuTransferRoute(origin: string, city: string): TutuTransferRoute | null {
+  const rail = getRail()
+  if (!rail) return null
+  const normalizedOrigin = normalizeCityName(origin)
+  const normalizedCity = normalizeCityName(city)
+  if (!normalizedOrigin || !normalizedCity || normalizedOrigin === normalizedCity) return null
+
+  const candidates = [...PREFERRED_TRANSFER_HUBS]
+  for (const fromName of cityCandidates(rail.fromNames, origin)) {
+    const row = rail.map[fromName]
+    if (!row) continue
+    for (const toName of Object.keys(row)) {
+      const normalizedName = normalizeCityName(toName)
+      if (normalizedName === normalizedOrigin || normalizedName === normalizedCity) continue
+      if (!candidates.some((candidate) => normalizeCityName(candidate) === normalizedName)) {
+        candidates.push(toName)
+      }
+    }
+  }
+
+  for (const hubName of candidates) {
+    const normalizedHub = normalizeCityName(hubName)
+    if (normalizedHub === normalizedOrigin || normalizedHub === normalizedCity) continue
+    const first = getTutuRailDirections(origin, hubName).find((direction) => !direction.hasTransfers)
+    const second = getTutuRailDirections(hubName, city).find((direction) => !direction.hasTransfers)
+    if (first && second) {
+      return {
+        hub: cleanStationName(first.toStation || hubName),
+        first,
+        second,
+      }
+    }
+  }
+  return null
+}
+
 export function getTutuBusDirection(origin: string, city: string): TutuBusDirection | null {
   const bus = getBus()
   if (!bus) return null

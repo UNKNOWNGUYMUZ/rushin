@@ -117,6 +117,20 @@ export async function generateItinerary(
   })
 }
 
+export type ServerTicketLeg = {
+  trainNumber?: string
+  category?: string
+  fromStation: string
+  toStation: string
+  departTime: string
+  arriveTime: string
+  departDayOffset?: number
+  arriveDayOffset?: number
+  durationMinutes?: number | null
+  pricePerPerson: number | null
+  priceSource?: 'partner-api' | 'yandex-rasp' | 'travelpayouts' | 'tutu-prices' | 'unavailable'
+}
+
 export type ServerTicket = {
   id: string
   mode: 'plane' | 'train' | 'bus' | 'car' | 'suburban'
@@ -133,6 +147,7 @@ export type ServerTicket = {
   priceSource: 'partner-api' | 'yandex-rasp' | 'travelpayouts' | 'tutu-prices' | 'unavailable'
   source?: 'tutu-directions' | 'tutu-prices' | 'travelpayouts' | 'fallback'
   link: string
+  legs?: ServerTicketLeg[]
 }
 
 export type ServerStay = {

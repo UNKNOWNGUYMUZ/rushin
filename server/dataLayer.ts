@@ -2,13 +2,21 @@ import crypto from 'node:crypto'
 import { shortenPlaceTitle } from './placeTitle.js'
 import { enrichContext, enrichPlaces } from './providers/index.js'
 import { buildAviasalesLink, fetchTravelpayoutsFlights } from './providers/travelpayouts.js'
-import { buildTutuScheduleLink, fetchTutuTrainPrices } from './providers/tutuPrices.js'
 import {
+  buildTutuScheduleLink,
+  fetchTutuTrainPrices,
+  type TutuTrainLookup,
+  type TutuTrainTrip,
+} from './providers/tutuPrices.js'
+import {
+  findTutuTransferRoute,
   getTutuBusDirection,
   getTutuHotels,
   getTutuRailDirections,
   getTutuStationNameByCode,
   normalizeCityName,
+  type TutuRailDirection,
+  type TutuTransferRoute,
 } from './tutuData.js'
 
 export type TripPreferencesInput = {
@@ -79,6 +87,20 @@ export type CityEvent = {
   fetchedAt?: string
 }
 
+export type TransportLeg = {
+  trainNumber?: string
+  category?: string
+  fromStation: string
+  toStation: string
+  departTime: string
+  arriveTime: string
+  departDayOffset: number
+  arriveDayOffset: number
+  durationMinutes: number | null
+  pricePerPerson: number | null
+  priceSource: 'partner-api' | 'yandex-rasp' | 'travelpayouts' | 'tutu-prices' | 'unavailable'
+}
+
 export type TransportOffer = {
   id: string
   mode: 'plane' | 'train' | 'bus' | 'car' | 'suburban'
@@ -95,6 +117,7 @@ export type TransportOffer = {
   priceSource: 'partner-api' | 'yandex-rasp' | 'travelpayouts' | 'tutu-prices' | 'unavailable'
   source?: 'tutu-directions' | 'tutu-prices' | 'travelpayouts' | 'fallback'
   link: string
+  legs?: TransportLeg[]
 }
 
 export type StayOffer = {
@@ -268,6 +291,157 @@ function trainCategoryLabel(category: string) {
   return TRAIN_CATEGORY_LABELS[value] || category || 'билет'
 }
 
+function parseClockMinutes(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})/.exec(value.trim())
+  if (!match) return null
+  const hours = Number(match[1])
+  const minutes = Number(match[2])
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes) || hours > 23 || minutes > 59) return null
+  return hours * 60 + minutes
+}
+
+function arrivalDayOffset(departTime: string, durationMinutes: number | null | undefined): number {
+  const depart = parseClockMinutes(departTime)
+  if (depart === null || !durationMinutes || durationMinutes <= 0) return 0
+  return Math.floor((depart + durationMinutes) / 1440)
+}
+
+function singleLeg(
+  fromStation: string,
+  toStation: string,
+  departTime: string,
+  arriveTime: string,
+  durationMinutes: number | null,
+  pricePerPerson: number | null,
+  priceSource: TransportOffer['priceSource'],
+  extra?: { trainNumber?: string; category?: string },
+): TransportLeg {
+  return {
+    ...extra,
+    fromStation,
+    toStation,
+    departTime,
+    arriveTime,
+    departDayOffset: 0,
+    arriveDayOffset: arrivalDayOffset(departTime, durationMinutes),
+    durationMinutes,
+    pricePerPerson,
+    priceSource,
+  }
+}
+
+type PricedTransferResult = {
+  ticket: TransportOffer
+  waitMinutes: number
+  totalPricePerPerson: number
+}
+
+function buildPricedTransferTicket(
+  origin: string,
+  city: string,
+  composition: TutuTransferRoute,
+  lookups: [TutuTrainLookup, TutuTrainLookup],
+  fallbackLink: string,
+): PricedTransferResult | null {
+  const firstTrips = lookups[0].trips
+  const secondTrips = lookups[1].trips
+  if (!firstTrips.length || !secondTrips.length) return null
+
+  type Pair = {
+    first: TutuTrainTrip
+    second: TutuTrainTrip
+    firstDepart: number
+    firstArrive: number
+    secondDepart: number
+    secondArrive: number
+    total: number
+    totalDuration: number
+  }
+  const pairs: Pair[] = []
+  for (const first of firstTrips) {
+    for (const second of secondTrips) {
+      const firstDepart = parseClockMinutes(first.departureTime)
+      const secondDepartClock = parseClockMinutes(second.departureTime)
+      if (firstDepart === null || secondDepartClock === null || !first.travelMinutes || !second.travelMinutes) continue
+      const firstArrive = firstDepart + first.travelMinutes
+      let secondDepart = Math.floor(firstArrive / 1440) * 1440 + secondDepartClock
+      const minTransfer = 60
+      while (secondDepart < firstArrive + minTransfer) secondDepart += 1440
+      const secondArrive = secondDepart + second.travelMinutes
+      pairs.push({
+        first,
+        second,
+        firstDepart,
+        firstArrive,
+        secondDepart,
+        secondArrive,
+        total: first.minPrice + second.minPrice,
+        totalDuration: secondArrive - firstDepart,
+      })
+    }
+  }
+  if (!pairs.length) return null
+  pairs.sort((a, b) => a.total - b.total || a.totalDuration - b.totalDuration)
+  const best = pairs[0]
+
+  const leg1From = getTutuStationNameByCode(best.first.departureStationCode) || composition.first.fromStation
+  const hubStation = getTutuStationNameByCode(best.first.arrivalStationCode)
+    || getTutuStationNameByCode(best.second.departureStationCode)
+    || composition.hub
+  const leg2To = getTutuStationNameByCode(best.second.arrivalStationCode) || composition.second.toStation
+  const legs: TransportLeg[] = [
+    {
+      trainNumber: best.first.trainNumber,
+      category: trainCategoryLabel(best.first.category),
+      fromStation: leg1From,
+      toStation: hubStation,
+      departTime: best.first.departureTime,
+      arriveTime: best.first.arrivalTime || '—',
+      departDayOffset: 0,
+      arriveDayOffset: Math.floor(best.firstArrive / 1440),
+      durationMinutes: best.first.travelMinutes,
+      pricePerPerson: best.first.minPrice,
+      priceSource: 'tutu-prices',
+    },
+    {
+      trainNumber: best.second.trainNumber,
+      category: trainCategoryLabel(best.second.category),
+      fromStation: hubStation,
+      toStation: leg2To,
+      departTime: best.second.departureTime,
+      arriveTime: best.second.arrivalTime || '—',
+      departDayOffset: Math.floor(best.secondDepart / 1440),
+      arriveDayOffset: Math.floor(best.secondArrive / 1440),
+      durationMinutes: best.second.travelMinutes,
+      pricePerPerson: best.second.minPrice,
+      priceSource: 'tutu-prices',
+    },
+  ]
+
+  return {
+    waitMinutes: best.secondDepart - best.firstArrive,
+    totalPricePerPerson: best.total,
+    ticket: {
+      id: `tutu-transfer-${composition.first.fromCode}-${composition.second.toCode}-${best.first.trainNumber}-${best.second.trainNumber}`.replace(/\s+/g, '-'),
+      mode: 'train',
+      title: `Поезд с пересадкой · ${origin} → ${city}`,
+      fromStation: legs[0].fromStation,
+      toStation: legs[1].toStation,
+      departTime: best.first.departureTime,
+      arriveTime: best.second.arrivalTime || '—',
+      transferMinutes: best.secondDepart - best.firstArrive,
+      transferHub: hubStation,
+      hasTransfers: true,
+      durationMinutes: best.totalDuration,
+      pricePerPerson: best.total,
+      priceSource: 'tutu-prices',
+      source: 'tutu-prices',
+      link: buildTutuScheduleLink(lookups[0].url) || buildTutuScheduleLink(lookups[1].url) || fallbackLink,
+      legs,
+    },
+  }
+}
+
 async function buildTickets(
   city: string,
   origin: string,
@@ -294,6 +468,7 @@ async function buildTickets(
         priceSource: 'unavailable',
         source: 'fallback',
         link,
+        legs: [singleLeg(city, city, '—', '—', null, 0, 'unavailable')],
       }],
       notes,
     }
@@ -303,8 +478,15 @@ async function buildTickets(
   const direct = rail.filter((direction) => !direction.hasTransfers)
   const transfer = rail.find((direction) => direction.hasTransfers)
   const bus = getTutuBusDirection(origin, city)
+  const transferComposition = transfer ? findTutuTransferRoute(origin, city) : null
+  const transferLookupsPromise: Promise<[TutuTrainLookup, TutuTrainLookup] | null> = transferComposition
+    ? Promise.all([
+        fetchTutuTrainPrices(transferComposition.first.fromCode, transferComposition.first.toCode),
+        fetchTutuTrainPrices(transferComposition.second.fromCode, transferComposition.second.toCode),
+      ])
+    : Promise.resolve(null)
 
-  const [flightLookup, trainResults] = await Promise.all([
+  const [flightLookup, trainResults, transferLookups] = await Promise.all([
     fetchTravelpayoutsFlights(origin, city, startDate),
     Promise.all(
       direct.slice(0, 2).map(async (route) => ({
@@ -312,6 +494,7 @@ async function buildTickets(
         lookup: await fetchTutuTrainPrices(route.fromCode, route.toCode),
       })),
     ),
+    transferLookupsPromise,
   ])
 
   if (flightLookup.note) notes.push(flightLookup.note)
@@ -324,12 +507,14 @@ async function buildTickets(
         ? '1 пересадка'
         : `${flight.transfers} пересадки`
     const departTime = flight.departureAt.length >= 16 ? flight.departureAt.slice(11, 16) : '—'
+    const fromStation = `${origin}, ${originAirport}`
+    const toStation = `${city}, ${destinationAirport}`
     return {
       id: `travelpayouts-${flight.airline}-${flight.flightNumber}-${flight.departureAt}`,
       mode: 'plane',
       title: `Самолёт · ${flight.airline} ${flight.flightNumber} · ${transferLabel}`,
-      fromStation: `${origin}, ${originAirport}`,
-      toStation: `${city}, ${destinationAirport}`,
+      fromStation,
+      toStation,
       departTime,
       arriveTime: '—',
       transferMinutes: null,
@@ -340,6 +525,7 @@ async function buildTickets(
       priceSource: 'travelpayouts',
       source: 'travelpayouts',
       link: buildAviasalesLink(flight.link),
+      legs: [singleLeg(fromStation, toStation, departTime, '—', flight.durationMinutes, flight.price, 'travelpayouts')],
     }
   })
   if (flightTickets.length) {
@@ -358,12 +544,14 @@ async function buildTickets(
       if (seenTrains.has(trainKey)) continue
       seenTrains.add(trainKey)
       const category = trainCategoryLabel(trip.category)
+      const fromStation = getTutuStationNameByCode(trip.departureStationCode) || route.fromStation
+      const toStation = getTutuStationNameByCode(trip.arrivalStationCode) || route.toStation
       pricedTrains.push({
         id: `tutu-prices-${route.fromCode}-${route.toCode}-${trip.trainNumber}-${trip.departureTime}`.replace(/\s+/g, '-'),
         mode: 'train',
         title: `Поезд · ${trip.trainNumber} · ${category}`,
-        fromStation: getTutuStationNameByCode(trip.departureStationCode) || route.fromStation,
-        toStation: getTutuStationNameByCode(trip.arrivalStationCode) || route.toStation,
+        fromStation,
+        toStation,
         departTime: trip.departureTime,
         arriveTime: trip.arrivalTime || '—',
         transferMinutes: null,
@@ -374,6 +562,7 @@ async function buildTickets(
         priceSource: 'tutu-prices',
         source: 'tutu-prices',
         link: tripLink,
+        legs: [singleLeg(fromStation, toStation, trip.departureTime, trip.arrivalTime || '—', trip.travelMinutes, trip.minPrice, 'tutu-prices', { trainNumber: trip.trainNumber, category })],
       })
     }
   }
@@ -383,6 +572,12 @@ async function buildTickets(
   }
   if (pricedTrains.length) {
     notes.push('цены поездов — из кэша Туту (минимальная стоимость за одного пассажира, категория указана в названии), проверяйте при покупке')
+  }
+  const pricedTransfer = transfer && transferComposition && transferLookups
+    ? buildPricedTransferTicket(origin, city, transferComposition, transferLookups, link)
+    : null
+  if (pricedTransfer) {
+    notes.push('цены пересадочного маршрута — сумма минимальных цен плеч из кэша Туту (за одного пассажира), проверяйте при покупке')
   }
 
   const pricedTickets: TransportOffer[] = []
@@ -397,21 +592,28 @@ async function buildTickets(
     const title = hasTransfers
       ? `Поезд с пересадкой · ${origin} → ${city}`
       : `Поезд · ${route.fromStation} → ${route.toStation}`
+    const legs: TransportLeg[] = hasTransfers && transferComposition
+      ? [
+          singleLeg(transferComposition.first.fromStation, transferComposition.hub, '—', '—', null, null, 'unavailable'),
+          singleLeg(transferComposition.hub, transferComposition.second.toStation, '—', '—', null, null, 'unavailable'),
+        ]
+      : [singleLeg(route.fromStation, route.toStation, '—', '—', null, null, 'unavailable')]
     tickets.push({
       id: `tutu-train-${route.fromCode}-${route.toCode}-${hasTransfers ? 'transfer' : 'direct'}`,
       mode: 'train',
       title,
-      fromStation: route.fromStation,
-      toStation: route.toStation,
+      fromStation: legs[0].fromStation,
+      toStation: legs[legs.length - 1].toStation,
       departTime: '—',
       arriveTime: '—',
       transferMinutes: null,
-      transferHub: null,
+      transferHub: hasTransfers ? transferComposition?.hub ?? null : null,
       hasTransfers,
       pricePerPerson: null,
       priceSource: 'unavailable',
       source: 'tutu-directions',
       link,
+      legs,
     })
   }
   if (direct[0] && !pricedRouteKeys.has(`${direct[0].fromCode}|${direct[0].toCode}`)) {
@@ -433,9 +635,13 @@ async function buildTickets(
       priceSource: 'unavailable',
       source: 'tutu-directions',
       link,
+      legs: [singleLeg(bus.fromStation, bus.toStation, '—', '—', null, null, 'unavailable')],
     })
   }
-  if (transfer) addTrain(transfer, true)
+  if (transfer) {
+    if (pricedTransfer) tickets.push(pricedTransfer.ticket)
+    else addTrain(transfer, true)
+  }
   if (direct[1] && !pricedRouteKeys.has(`${direct[1].fromCode}|${direct[1].toCode}`)) {
     addTrain(direct[1], false)
   }
@@ -456,6 +662,7 @@ async function buildTickets(
       priceSource: 'unavailable',
       source: 'fallback',
       link,
+      legs: [singleLeg(origin, city, '—', '—', null, null, 'unavailable')],
     })
   }
   return { tickets, notes }
