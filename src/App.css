@@ -1026,7 +1026,7 @@
   color: #0351fc;
   display: grid;
   place-items: center;
-  font: 600 11px/1 "Unbounded", sans-serif;
+  font: 500 12px/15px "Unbounded", sans-serif;
   text-align: center;
 }
 .wizard-content .select-field .select-field-value {
