@@ -1909,6 +1909,10 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
   const guestCount = preferences.adults + preferences.children
   const dailyLimit = preferences.dailyBudget * guestCount
 
+  useEffect(() => {
+    setSelectedDay(1)
+  }, [trip.id])
+
   const hotelPrice = selectedHotel?.amount ?? 0
   const ticketPrice = selectedTicket?.amount ?? 0
   const costScale = guestCount / 2 * tripDays / 4
@@ -1921,13 +1925,31 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
   const budgetRemainder = dailyLimit * tripDays - cityBudget
   const formatLeg = (leg: TicketLeg, date: string) =>
     `${formatTripDate(date)} · ${leg.departureStation} ${leg.departure} → ${leg.arrivalStation} ${leg.arrival}`
-  const itineraryDate = new Date(`${preferences.startDate}T00:00:00`)
-  itineraryDate.setDate(itineraryDate.getDate() + Math.min(1, tripDays - 1))
-  const itineraryDateLabel = new Intl.DateTimeFormat('ru-RU', {
+  const selectedDate = new Date(`${preferences.startDate}T00:00:00`)
+  selectedDate.setDate(selectedDate.getDate() + Math.min(selectedDay - 1, Math.max(0, tripDays - 1)))
+  const selectedDateLabel = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric',
     month: 'long',
     weekday: 'long',
-  }).format(itineraryDate)
+  }).format(selectedDate)
+  const aiDays = aiRoute?.days ?? []
+  const selectedAiDay = aiDays.find((day) => day.index === selectedDay) ?? aiDays[selectedDay - 1]
+  const selectDay = (dayNumber: number) => {
+    setSelectedDay(dayNumber)
+    window.setTimeout(() => {
+      const target = document.getElementById('selected-itinerary-day')
+      if (!target) return
+      const pageElement = target.closest('.page') as HTMLElement | null
+      if (!pageElement) return
+      const headerHeight = pageElement.querySelector<HTMLElement>('.offers-header')?.getBoundingClientRect().height ?? 64
+      const targetRect = target.getBoundingClientRect()
+      const pageRect = pageElement.getBoundingClientRect()
+      pageElement.scrollTo({
+        top: pageElement.scrollTop + targetRect.top - pageRect.top - headerHeight - 12,
+        behavior: 'smooth',
+      })
+    }, 0)
+  }
   const dayStops = [
     {
       time: '10:15',
@@ -2045,12 +2067,6 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
           )}
         </div>
       </div>
-      {trip.generatedRoute && (
-        <section className="itinerary-ai-summary">
-          <small>{trip.generatedRoute.mode === 'ai' ? 'СОБРАЛ YANDEX AI' : 'ДЕМОРЕЖИМ МАРШРУТА'}</small>
-          <p>{trip.generatedRoute.summary}</p>
-        </section>
-      )}
       <section className="days-overview">
         <h2>План на {formatDayCount(tripDays)}</h2>
         <div className="day-tabs" style={{ gridTemplateColumns: `repeat(${Math.min(tripDays, 4)}, minmax(0, 1fr))` }}>
@@ -2058,35 +2074,15 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
             const date = new Date(`${preferences.startDate}T00:00:00`)
             date.setDate(date.getDate() + index)
             const dateLabel = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(date)
-            const highlight = index === 0
-              ? 'Приезд'
-              : index === tripDays - 1
-                ? 'Отъезд'
-                : index === 1
-                  ? (aiRoute?.days[index]?.theme || aiRoute?.days[index]?.title || 'Открытия')
-                  : (aiRoute?.days[index]?.theme || 'Свободно')
+            const aiDay = aiDays.find((day) => day.index === index + 1) ?? aiDays[index]
+            const highlight = aiDay?.theme || aiDay?.title || (index === 0 ? 'Приезд' : index === tripDays - 1 ? 'Отъезд' : 'Свободно')
             return (
               <button
                 key={dateLabel}
                 type="button"
                 className={selectedDay === index + 1 ? 'day-tab active' : 'day-tab'}
-                onClick={() => {
-                  setSelectedDay(index + 1)
-                  window.setTimeout(() => {
-                    const target = aiRoute?.days?.length
-                      ? document.getElementById(`ai-day-${index + 1}`)
-                      : document.querySelector('.itinerary-day')
-                    if (target) {
-                      const pageElement = target.closest('.page') as HTMLElement | null
-                      if (pageElement) {
-                        const targetRect = target.getBoundingClientRect()
-                        const pageRect = pageElement.getBoundingClientRect()
-                        pageElement.scrollTop =
-                          pageElement.scrollTop + targetRect.top - pageRect.top - 16
-                      }
-                    }
-                  }, 50)
-                }}
+                aria-pressed={selectedDay === index + 1}
+                onClick={() => selectDay(index + 1)}
               >
                 <span>{dateLabel}</span><small>{highlight}</small>
               </button>
@@ -2094,31 +2090,27 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
           })}
         </div>
       </section>
-      <section className="itinerary-day">
+      <section className="itinerary-day" id="selected-itinerary-day">
         <div className="itinerary-day-header">
-          <span>{aiRoute ? `МАРШРУТ ИИ · ${formatDayCount(tripDays)}` : `ДЕНЬ ${Math.min(2, tripDays)} · ${itineraryDateLabel.toLocaleUpperCase('ru-RU')}`}</span>
+          <span>{aiRoute ? `МАРШРУТ ИИ · ${formatDayCount(tripDays)}` : `ДЕНЬ ${selectedDay} · ${selectedDateLabel.toLocaleUpperCase('ru-RU')}`}</span>
           <p>{aiRoute
             ? aiRoute.routeSubtitle || `${aiRoute.days.reduce((total, day) => total + day.stops.length, 0)} точек · ${preferences.transportModes.join(', ') || 'транспорт не выбран'}`
             : <>5 мест · ≈ 7,2 км · {preferences.transportModes.join(', ') || 'транспорт не выбран'}<br />Лимит: {formatRubles(dailyLimit)} в день</>}
           </p>
         </div>
         <div className="itinerary-timeline">
-          {aiRoute?.days?.length
-            ? aiRoute.days.map((day) => (
-              <section className="ai-route-day-section" id={`ai-day-${day.index}`} key={day.index}>
+          {aiRoute?.days?.length ? (
+            selectedAiDay ? (
+              <section className="ai-route-day-section" key={`${selectedDay}-${selectedAiDay.index}`}>
                 <header className="ai-route-day-header">
-                  <span>ДЕНЬ {day.index}{day.weekdayLabel ? ` · ${day.weekdayLabel.toLocaleUpperCase('ru-RU')}` : ''}</span>
-                  <h2>{day.title}</h2>
-                  <div className="ai-route-day-meta">
-                    <span>{day.dateLabel || formatTripDateAtOffset(preferences.startDate, day.index - 1)}</span>
-                    {day.paceLabel && <span>{day.paceLabel}</span>}
-                  </div>
-                  {(day.distanceLabel || day.transportLabel) && (
-                    <p>{[day.distanceLabel, day.transportLabel].filter(Boolean).join(' · ')}</p>
+                  <span>ДЕНЬ {selectedDay} · {selectedDateLabel.toLocaleUpperCase('ru-RU')}</span>
+                  <h2>{selectedAiDay.title}</h2>
+                  {(selectedAiDay.distanceLabel || selectedAiDay.transportLabel) && (
+                    <p>{[selectedAiDay.distanceLabel, selectedAiDay.transportLabel].filter(Boolean).join(' · ')}</p>
                   )}
                 </header>
                 <div className="itinerary-timeline ai-route-timeline">
-                  {day.stops.map((stopOrText, stopIndex) => {
+                  {selectedAiDay.stops.map((stopOrText, stopIndex) => {
                     const stop = typeof stopOrText === 'string'
                       ? {
                         time: stopIndex === 0 ? '10:00' : `${10 + stopIndex * 2}:00`,
@@ -2129,7 +2121,7 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
                       }
                       : stopOrText
                     return (
-                      <div className="itinerary-stop ai-day" key={`${day.index}-${stopIndex}`}>
+                      <div className="itinerary-stop ai-day" key={`${selectedDay}-${stopIndex}`}>
                         <div className="stop-time">
                           <time>{stop.time}</time>
                           <span />
@@ -2149,7 +2141,10 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
                   })}
                 </div>
               </section>
-            ))
+            ) : (
+              <p className="ai-route-empty-day">План для этого дня уточняется.</p>
+            )
+          )
             : dayStops.map((stop) => (
               <div className="itinerary-stop" key={stop.time}>
                 <div className="stop-time">
