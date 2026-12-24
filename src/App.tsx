@@ -951,10 +951,13 @@ function Wizard({
   const [originOpen, setOriginOpen] = useState(false)
   const [budgetMode, setBudgetMode] = useState<'daily' | 'total'>('daily')
   const swipeTrackRef = useRef<HTMLButtonElement | null>(null)
+  const swipeLabelRef = useRef<HTMLElement | null>(null)
+  const swipeBoundsRef = useRef<{ left: number; right: number } | null>(null)
   const swipeStartRef = useRef(0)
   const swipeFiredRef = useRef(false)
   const [swipeX, setSwipeX] = useState(0)
   const [swiping, setSwiping] = useState(false)
+  const [activated, setActivated] = useState(false)
   const cities = CITY_OPTIONS
   const {
     city,
@@ -997,17 +1000,50 @@ function Wizard({
     'Ваше путешествие начинается здесь',
   ]
 
-  const next = () => (step === 6 ? onDone() : setStep(step + 1))
+  const SWIPE_THUMB_SIZE = 44
+  const SWIPE_TRACK_PADDING = 7
+  const SWIPE_THRESHOLD = 0.82
+
+  const next = () => setStep((current) => (current < 6 ? current + 1 : current))
   const previous = () => (step === 1 ? onBack() : setStep(step - 1))
 
   const swipeMax = () => {
     const track = swipeTrackRef.current
     if (!track) return 1
-    return Math.max(1, track.clientWidth - 44 - 14)
+    return Math.max(1, track.clientWidth - SWIPE_THUMB_SIZE - SWIPE_TRACK_PADDING * 2)
+  }
+
+  const measureSwipeBounds = () => {
+    const track = swipeTrackRef.current
+    const label = swipeLabelRef.current
+    if (!track || !label) {
+      swipeBoundsRef.current = null
+      return
+    }
+    const trackRect = track.getBoundingClientRect()
+    const labelRect = label.getBoundingClientRect()
+    swipeBoundsRef.current = {
+      left: labelRect.left - trackRect.left,
+      right: labelRect.right - trackRect.left,
+    }
+  }
+
+  const triggerSwipeComplete = () => {
+    if (swipeFiredRef.current) return
+    swipeFiredRef.current = true
+    const max = swipeMax()
+    setSwipeX(max)
+    setSwiping(false)
+    setActivated(true)
+    void vkHaptic('medium')
+    window.setTimeout(() => {
+      onDone()
+    }, 240)
   }
 
   const handleSwipeStart = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (step !== 6) return
+    if (step !== 6 || activated || swipeFiredRef.current) return
+    measureSwipeBounds()
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
@@ -1019,23 +1055,30 @@ function Wizard({
   }
 
   const handleSwipeMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (step !== 6 || !swiping) return
+    if (step !== 6 || !swiping || activated || swipeFiredRef.current) return
     const max = swipeMax()
     const nextX = Math.min(max, Math.max(0, event.clientX - swipeStartRef.current))
-    setSwipeX(nextX)
-    if (nextX >= max * 0.92 && !swipeFiredRef.current) {
-      swipeFiredRef.current = true
-      void vkHaptic('medium')
-      setTimeout(() => {
-        setSwipeX(0)
-        setSwiping(false)
-        onDone()
-      }, 260)
+    if (nextX >= max * SWIPE_THRESHOLD) {
+      triggerSwipeComplete()
+      return
     }
+    setSwipeX(nextX)
   }
 
-  const handleSwipeEnd = () => {
-    if (step !== 6) return
+  const handleSwipeEnd = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (step !== 6 || activated || swipeFiredRef.current) return
+    const max = swipeMax()
+    const finalX = Math.min(max, Math.max(0, event.clientX - swipeStartRef.current))
+    if (finalX >= max * SWIPE_THRESHOLD) {
+      triggerSwipeComplete()
+      return
+    }
+    setSwiping(false)
+    setSwipeX(0)
+  }
+
+  const handleSwipeCancel = () => {
+    if (step !== 6 || swipeFiredRef.current) return
     setSwiping(false)
     setSwipeX(0)
   }
@@ -1062,6 +1105,17 @@ function Wizard({
       : pace === 'Сбалансированно'
         ? '4–5 мест в день'
         : '6 и больше мест в день'
+
+  const labelBounds = swipeBoundsRef.current
+  const thumbLeft = SWIPE_TRACK_PADDING + swipeX
+  const thumbRight = thumbLeft + SWIPE_THUMB_SIZE
+  const labelPassedThumb = activated || (labelBounds !== null && thumbLeft >= labelBounds.right - 2)
+  const labelCollides = !labelPassedThumb
+    && labelBounds !== null
+    && swipeX > 2
+    && thumbRight > labelBounds.left + 2
+    && thumbLeft < labelBounds.right - 2
+  const labelPhase = labelPassedThumb ? 'after' : labelCollides ? 'hidden' : 'default'
 
   return (
     <main className="page wizard-page">
@@ -1478,25 +1532,29 @@ function Wizard({
         {step === 6 ? (
           <button
             ref={swipeTrackRef}
-            className={['generate-button', swiping ? 'swiping' : '', swipeX >= swipeMax() * 0.9 ? 'complete' : ''].filter(Boolean).join(' ')}
+            className={[
+              'generate-button',
+              swiping ? 'swiping' : '',
+              activated ? 'complete' : '',
+              labelPhase === 'hidden' ? 'label-hidden' : '',
+              labelPhase === 'after' ? 'label-after' : '',
+            ].filter(Boolean).join(' ')}
             type="button"
-            onClick={next}
             onPointerDown={handleSwipeStart}
             onPointerMove={handleSwipeMove}
             onPointerUp={handleSwipeEnd}
-            onPointerCancel={handleSwipeEnd}
-            aria-label="Сгенерировать маршрут. Свайп вправо или нажатие"
+            onPointerCancel={handleSwipeCancel}
+            aria-disabled={activated}
+            aria-label="Сгенерировать маршрут. Свайп вправо"
           >
             <span
               className="generate-fill"
-              style={swipeX >= swipeMax() * 0.9
-                ? { left: 0, top: 0, height: '100%', width: '100%' }
-                : { width: `${44 + swipeX}px` }}
+              style={activated ? undefined : { width: `${SWIPE_THUMB_SIZE + swipeX}px` }}
               aria-hidden="true"
             >
               <span className="generate-icon"><ArrowRight size={30} /></span>
             </span>
-            <b className="generate-label" style={{ color: swipeX >= 35 ? '#fff' : '#192534' }}>Сгенерировать маршрут</b>
+            <b ref={swipeLabelRef} className="generate-label">Сгенерировать маршрут</b>
           </button>
         ) : (
           <button className="primary" type="button" onClick={next}>Продолжить</button>
