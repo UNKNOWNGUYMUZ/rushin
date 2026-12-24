@@ -1668,7 +1668,7 @@ function Wizard({
                   : 'Переключить на бюджет с человека на день'
               }
             >
-              <ArrowLeftRight size={14} />
+              <ArrowLeftRight size={14} aria-hidden="true" />
               {budgetMode === 'daily' ? 'Бюджет на всю поездку' : 'Бюджет с человека на день'}
             </button>
             <div className="budget-slider">
