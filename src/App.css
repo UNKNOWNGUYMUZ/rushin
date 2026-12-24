@@ -3835,3 +3835,61 @@
     animation: loading-progress 1.5s ease-in-out infinite;
   }
 }
+
+.location b {
+  font-family: "Unbounded", "Segoe UI", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.hero-copy strong,
+.hero-copy strong i {
+  font-family: "Unbounded", "Segoe UI", Arial, sans-serif;
+  font-size: 22px;
+  line-height: 26px;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.recommendation strong {
+  font-family: "Unbounded", "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.itinerary-city > strong,
+.itinerary-city > strong i {
+  font-family: "Unbounded", "Segoe UI", Arial, sans-serif;
+  font-size: 21px;
+  line-height: 27px;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.route-card-content > strong {
+  font-family: "Unbounded", "Segoe UI", Arial, sans-serif;
+  font-size: 21px;
+  line-height: 27px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.city-picker-list button {
+  font-family: "Unbounded", "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
