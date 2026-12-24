@@ -279,11 +279,14 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, database: 'sqlite' })
 })
 
+const OSTROVOK_PARTNER_URL = process.env.OSTROVOK_PARTNER_URL?.trim()
+  || 'https://ostrovok.tpx.lu/MObWSe4P?erid=2VtzqwwkcPX'
+
 const partnerCatalog = [
   {
     category: 'hotel',
-    name: 'Яндекс Путешествия',
-    url: process.env.YANDEX_TRAVEL_URL || 'https://travel.yandex.ru/',
+    name: 'Островок',
+    url: OSTROVOK_PARTNER_URL,
   },
   {
     category: 'ticket',
@@ -349,14 +352,7 @@ function buildPartnerSearchUrl(payload: PartnerSearchPayload): string | null {
   const category = payload.category
 
   if (category === 'hotel') {
-    const base = process.env.YANDEX_TRAVEL_URL || 'https://travel.yandex.ru/'
-    const url = new URL(base)
-    appendSearchParam(url, 'text', payload.city)
-    appendSearchParam(url, 'checkin', payload.startDate)
-    appendSearchParam(url, 'checkout', payload.endDate)
-    const marker = process.env.TRAVELPAYOUTS_MARKER
-    if (marker) appendSearchParam(url, 'marker', marker)
-    return url.toString()
+    return OSTROVOK_PARTNER_URL
   }
 
   if (category === 'ticket') {

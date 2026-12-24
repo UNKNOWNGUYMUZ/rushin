@@ -1536,6 +1536,13 @@
 }
 .offer-section { display: flex; flex-direction: column; gap: 12px; }
 .hotels-section { margin-bottom: 23px; }
+.hotels-heading { display: flex; flex-direction: column; gap: 4px; }
+.partner-disclosure {
+  color: #98a2ad;
+  font: 300 8px/11px "Montserrat", sans-serif;
+  letter-spacing: .01em;
+  opacity: .85;
+}
 .tickets-section { margin-bottom: 25px; }
 .hotel-list,
 .ticket-list {

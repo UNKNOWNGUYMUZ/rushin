@@ -94,6 +94,7 @@ type Screen =
 
 const spbPhoto = CITY_PHOTOS['Санкт-Петербург']
 const spb = spbPhoto.src
+const OSTROVOK_PARTNER_URL = 'https://ostrovok.tpx.lu/MObWSe4P?erid=2VtzqwwkcPX'
 
 const CITY_OPTIONS = [
   'Москва',
@@ -1688,7 +1689,10 @@ function OffersPage({
         {preferences.city} · {formatTripRange(preferences.startDate, preferences.endDate)} · {formatGuestCount(preferences.adults, preferences.children)}
       </p>
       <section className="offer-section hotels-section">
-        <h2>Где остановиться</h2>
+        <div className="hotels-heading">
+          <h2>Где остановиться</h2>
+          <small className="partner-disclosure">Реклама. ООО «Бронирование гостиниц». ИНН 7703389880.</small>
+        </div>
         <div className="hotel-list">
           {cards.hotels.map((offer) => {
             const isSelected = selections.hotel === offer.title
@@ -1720,10 +1724,10 @@ function OffersPage({
                     {partnerFor('hotel') && (
                       <a
                         className="partner-link"
-                        href={partnerFor('hotel')!.url}
+                        href={OSTROVOK_PARTNER_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label={`Перейти к партнёру для ${offer.title}`}
+                        aria-label={`Перейти на Островок для ${offer.title}`}
                         onClick={(event) => onPartner(partnerFor('hotel')!, offer.title, event)}
                       >
                         <ArrowRight size={15} />
@@ -2625,6 +2629,14 @@ function App() {
     event.preventDefault()
     void vkHaptic('light')
     void trackPartnerClick(partner.category, partner.name, offerTitle)
+    if (partner.category === 'hotel') {
+      if (isVkMiniApp()) {
+        await openVkLink(OSTROVOK_PARTNER_URL)
+        return
+      }
+      window.location.assign(OSTROVOK_PARTNER_URL)
+      return
+    }
     const searchResult = await getPartnerSearchUrl({
       category: partner.category,
       city: appState.preferences.city,
