@@ -284,6 +284,8 @@ const TRAIN_CATEGORY_LABELS: Record<string, string> = {
   soft: 'мягкий вагон',
   sedentary: 'сидячий',
   seat: 'сидячий',
+  common: 'общий',
+  econom: 'эконом',
 }
 
 function trainCategoryLabel(category: string) {

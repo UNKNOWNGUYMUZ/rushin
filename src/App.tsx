@@ -1788,10 +1788,15 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
         : !isTransfer && ticket.source === 'tutu-directions'
           ? 'на Туту'
           : ''
+      const categoryLabel = leg.category === 'common'
+        ? 'общий'
+        : leg.category === 'econom'
+          ? 'эконом'
+          : leg.category
       const trainLabel = leg.trainNumber
-        ? `Поезд ${leg.trainNumber}${leg.category ? ` · ${leg.category}` : ''}`
-        : leg.category
-          ? `Поезд · ${leg.category}`
+        ? `Поезд ${leg.trainNumber}${categoryLabel ? ` · ${categoryLabel}` : ''}`
+        : categoryLabel
+          ? `Поезд · ${categoryLabel}`
           : ''
       return {
         departure: leg.departTime,
@@ -2050,7 +2055,7 @@ function OffersPage({
                         </div>
                         {ticket.isTransfer && (
                           <div className="ticket-leg-meta">
-                            <span>{leg.trainLabel || 'Поезд'}</span>
+                            <span>Плечо {index + 1}{leg.trainLabel ? ` · ${leg.trainLabel}` : ' · поезд'}</span>
                             <span>{leg.price ? `${leg.price} на ${guestCount}` : 'цена не подтверждена'}</span>
                           </div>
                         )}
