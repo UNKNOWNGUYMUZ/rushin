@@ -569,3 +569,63 @@ export async function callGigachatSmartSearch(
 
   return null
 }
+
+export async function callGigachatSearchEnrichment(
+  systemPrompt: string,
+  userPrompt: string,
+): Promise<Record<string, unknown> | null> {
+  let token = await getGigachatToken()
+  if (!token) return null
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let response
+    try {
+      response = await gigachatRequest(GIGACHAT_API_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          model: process.env.GIGACHAT_MODEL || 'GigaChat',
+          temperature: 0.2,
+          max_tokens: 2000,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+        }),
+      })
+    } catch (error) {
+      console.error('GigaChat search enrichment request error', attempt, error)
+      continue
+    }
+
+    if (!response.ok) {
+      const body = await response.text()
+      console.error('GigaChat search enrichment failed', attempt, response.status, body.slice(0, 300))
+      if (response.status === 401) {
+        gigachatToken = null
+        const fresh = await getGigachatToken()
+        if (fresh) token = fresh
+      }
+      continue
+    }
+
+    const data = await response.json() as {
+      choices?: Array<{ message?: { content?: string }; finish_reason?: string }>
+    }
+    const text = data.choices?.[0]?.message?.content
+    if (!text) {
+      console.error('GigaChat search enrichment empty content', attempt, data.choices?.[0]?.finish_reason)
+      continue
+    }
+
+    const parsed = extractJsonObject(text)
+    if (parsed) return parsed
+    console.error('GigaChat search enrichment invalid JSON', attempt, text.slice(0, 200))
+  }
+
+  return null
+}

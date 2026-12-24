@@ -61,6 +61,7 @@ import {
   fetchPlaces,
   fetchEvents,
   requestSmartSearch,
+  enrichSearchCatalog,
   type OffersPayload,
   type HomePlace,
   type HomeEvent,
@@ -376,6 +377,41 @@ function formatEventDates(startDate: string, endDate: string) {
   return `${formatTripDate(startDate)} — ${formatTripDate(endDate)}`
 }
 
+const CITY_SEARCH_FALLBACK_META: Record<string, { budget: string; duration: string }> = {
+  'Санкт-Петербург': { budget: 'Бюджет ~12.000₽', duration: '3–5 дней' },
+  'Москва': { budget: 'Бюджет ~18.000₽', duration: '3–4 дня' },
+  'Казань': { budget: 'Бюджет ~15.000₽', duration: '2–3 дня' },
+  'Сочи': { budget: 'Бюджет ~22.000₽', duration: '4–5 дней' },
+  'Владивосток': { budget: 'Бюджет ~20.000₽', duration: '3–4 дня' },
+  'Калининград': { budget: 'Бюджет ~14.000₽', duration: '2–3 дня' },
+}
+
+function fallbackCatalogMeta(entry: CatalogEntry) {
+  if (entry.budget && entry.duration) {
+    return { budget: entry.budget, duration: entry.duration }
+  }
+  if (entry.kind === 'city') {
+    const known = CITY_SEARCH_FALLBACK_META[entry.title] || CITY_SEARCH_FALLBACK_META[entry.city ?? '']
+    return {
+      budget: entry.budget || known?.budget || 'Бюджет ~15.000₽',
+      duration: entry.duration || known?.duration || '3–4 дня',
+    }
+  }
+  if (entry.kind === 'event') {
+    return {
+      budget: entry.budget || 'Бюджет уточняется',
+      duration: entry.duration || '1–2 часа',
+    }
+  }
+  const free = /парк|сад|набереж|улиц|площад|сквер|тропа|природ|бесплат/i.test(
+    `${entry.title} ${entry.category} ${entry.description}`,
+  )
+  return {
+    budget: entry.budget || (free ? 'Бесплатно' : 'Бюджет ~500₽'),
+    duration: entry.duration || '1–2 часа',
+  }
+}
+
 function HomePage({
   onStart,
   favorites,
@@ -400,6 +436,7 @@ function HomePage({
   const [aiMode, setAiMode] = useState(false)
   const [smartResponse, setSmartResponse] = useState<SmartSearchResponse | null>(null)
   const [smartLoading, setSmartLoading] = useState(false)
+  const [enrichmentMeta, setEnrichmentMeta] = useState<Record<string, { budget: string; duration: string }>>({})
   const [places, setPlaces] = useState<HomePlace[]>([])
   const [placesLoading, setPlacesLoading] = useState(false)
   const [placesSource, setPlacesSource] = useState('')
@@ -497,12 +534,49 @@ function HomePage({
     return [...cityEntries, ...attractionEntries, ...placeEntries, ...eventEntries]
   }, [places, events, selectedCity])
 
-  const searchTokens = getCatalogSearchTokens(searchQuery)
+  const searchTokens = useMemo(() => getCatalogSearchTokens(searchQuery), [searchQuery])
   const isCatalogSearch = !aiMode && searchQuery.trim().length > 0
-  const catalogMatches = catalog.filter((entry) =>
+  const catalogMatches = useMemo(() => catalog.filter((entry) =>
     (activeCategory === 'Все' || entry.category === activeCategory) &&
     matchesCatalogEntry(entry, searchTokens),
-  )
+  ), [catalog, activeCategory, searchTokens])
+
+  useEffect(() => {
+    if (!isCatalogSearch || catalogMatches.length === 0) return
+    const pendingItems = catalogMatches.filter((entry) => !entry.budget || !entry.duration)
+    if (pendingItems.length === 0) return
+    let active = true
+    const timer = window.setTimeout(() => {
+      void enrichSearchCatalog({
+        city: selectedCity,
+        items: pendingItems.map((entry) => ({
+          id: entry.id,
+          title: entry.title,
+          category: entry.category,
+          city: entry.city,
+          description: entry.description,
+          budget: entry.budget ?? null,
+          duration: entry.duration ?? null,
+        })),
+      }).then(({ data }) => {
+        if (!active || !data?.items?.length) return
+        setEnrichmentMeta((current) => {
+          const next = { ...current }
+          for (const item of data.items) {
+            if (item.id && item.budget && item.duration) {
+              next[item.id] = { budget: item.budget, duration: item.duration }
+            }
+          }
+          return next
+        })
+      })
+    }, 250)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [isCatalogSearch, catalogMatches, selectedCity])
+
   const recommendations = RECOMMENDATIONS.filter((item) => activeCategory === 'Все' || item.filter === activeCategory)
   const visiblePlaces = places.filter((place) =>
     activeCategory === 'Все' || placeCatalogCategory(place.category) === activeCategory,
@@ -537,6 +611,14 @@ function HomePage({
         : null
     if (targetCity && targetCity !== selectedCity) onCityChange(targetCity)
     onStart()
+  }
+
+  const catalogMetaLine = (entry: CatalogEntry) => {
+    const fallback = fallbackCatalogMeta(entry)
+    const enriched = enrichmentMeta[entry.id]
+    const budget = entry.budget || enriched?.budget || fallback.budget
+    const duration = entry.duration || enriched?.duration || fallback.duration
+    return `${budget} · ${duration}`
   }
 
   return (
@@ -713,11 +795,7 @@ function HomePage({
                     <span>{entry.category}</span>
                     <strong>{entry.title}</strong>
                     <small>{entry.description}</small>
-                    {(entry.budget || entry.duration) && (
-                      <em className="catalog-result-meta">
-                        {[entry.budget, entry.duration].filter(Boolean).join(' · ')}
-                      </em>
-                    )}
+                    <em className="catalog-result-meta">{catalogMetaLine(entry)}</em>
                   </button>
                 ))}
               </div>

@@ -16,6 +16,7 @@ import {
   buildTransferInfo,
   callGigachatLlm,
   callGigachatSmartSearch,
+  callGigachatSearchEnrichment,
   mergeItinerary,
 } from './llmLayer.js'
 
@@ -680,6 +681,157 @@ app.get('/api/events', (req, res) => {
   res.json({
     city,
     events: getCityEvents(city),
+  })
+})
+
+const SEARCH_ENRICHMENT_SYSTEM_PROMPT = [
+  'Ты — агент формирования поисковой выдачи в приложении «Русин».',
+  'Для каждой карточки верни примерный бюджет и оптимальную длительность, чтобы посмотреть всё самое интересное.',
+  'Правила:',
+  '1. Если в карточке уже есть budget или duration — сохрани существующие значения без изменений.',
+  '2. Если значений нет — рассчитай реалистичную оценку:',
+  '· Города: бюджет поездки на 1 человека (жильё, питание, базовые перемещения, основные билеты) в рублях, кратно 500/1000 ₽, строка формата «Бюджет ~18.000₽»; длительность в днях для главных достопримечательностей (2–3 дня, 3–5 дней, 4–5 дней и т.д.).',
+  '· Достопримечательности и локации: бюджет посещения («Бюджет ~500₽» или «Бесплатно») и время (1–2 часа, 3–4 часа, 1 день).',
+  '· События: бюджет участия/билета и продолжительность (часы/дни).',
+  '3. Если данных для оценки мало — используй «Бюджет уточняется» и «1–2 часа» или консервативную оценку по категории и городу.',
+  'Ориентиры для городов: Санкт-Петербург: Бюджет ~12.000₽ · 3–5 дней; Москва: Бюджет ~18.000₽ · 3–4 дня; Казань: Бюджет ~15.000₽ · 2–3 дня; Сочи: Бюджет ~22.000₽ · 4–5 дней; Владивосток: Бюджет ~20.000₽ · 3–4 дня; Калининград: Бюджет ~14.000₽ · 2–3 дня.',
+  'Верни ТОЛЬКО валидный JSON без markdown и пояснений по схеме: {"items":[{"id": string, "budget": string, "duration": string}]}. Для каждого входного item верни ровно один элемент с тем же id.',
+].join('\n')
+
+const CITY_FALLBACK_META: Record<string, { budget: string; duration: string }> = {
+  'Санкт-Петербург': { budget: 'Бюджет ~12.000₽', duration: '3–5 дней' },
+  'Москва': { budget: 'Бюджет ~18.000₽', duration: '3–4 дня' },
+  'Казань': { budget: 'Бюджет ~15.000₽', duration: '2–3 дня' },
+  'Сочи': { budget: 'Бюджет ~22.000₽', duration: '4–5 дней' },
+  'Владивосток': { budget: 'Бюджет ~20.000₽', duration: '3–4 дня' },
+  'Калининград': { budget: 'Бюджет ~14.000₽', duration: '2–3 дня' },
+}
+
+function fallbackEnrichment(item: { title: string; category: string; city: string | null; description: string }) {
+  const category = item.category.toLowerCase()
+  if (category.includes('город')) {
+    return CITY_FALLBACK_META[item.title]
+      || (item.city ? CITY_FALLBACK_META[item.city] : undefined)
+      || { budget: 'Бюджет ~15.000₽', duration: '3–4 дня' }
+  }
+  if (category.includes('событ')) {
+    return { budget: 'Бюджет уточняется', duration: '1–2 часа' }
+  }
+  if (category.includes('достопримеч') || category.includes('локац')) {
+    const free = /парк|сад|набереж|улиц|площад|сквер|тропа|природ|бесплат/i.test(
+      `${item.title} ${item.category} ${item.description}`,
+    )
+    return { budget: free ? 'Бесплатно' : 'Бюджет ~500₽', duration: '1–2 часа' }
+  }
+  return { budget: 'Бюджет уточняется', duration: '1–2 часа' }
+}
+
+function normalizeEnrichmentBudget(value: unknown, fallback: string) {
+  const text = smartText(value, 100)
+  if (!text) return fallback
+  if (/бесплат/i.test(text)) return 'Бесплатно'
+  if (/уточня/i.test(text)) return 'Бюджет уточняется'
+  const digits = text.replace(/[^\d]/g, '')
+  if (digits) {
+    const amount = Number(digits)
+    if (Number.isFinite(amount) && amount > 0) {
+      const rounded = amount >= 1000 ? Math.round(amount / 500) * 500 : Math.round(amount)
+      const formatted = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+      return `Бюджет ~${formatted}₽`
+    }
+  }
+  return /^бюджет/i.test(text) ? text : `Бюджет ${text}`
+}
+
+function normalizeEnrichmentDuration(value: unknown, fallback: string) {
+  const text = smartText(value, 60)
+  return (text || fallback).replace(/(\d)\s*[-–]\s*(\d)/g, '$1–$2')
+}
+
+const searchEnrichmentCache = new Map<string, {
+  expiresAt: number
+  value: { budget: string; duration: string; source: 'gigachat' | 'fallback' | 'existing' }
+}>()
+const SEARCH_ENRICHMENT_TTL_MS = 24 * 60 * 60 * 1000
+
+app.post('/api/search/enrich', async (req, res) => {
+  const body = (req.body ?? {}) as Record<string, unknown>
+  const currentCity = smartText(body.city, 100) || 'Санкт-Петербург'
+  const rawItems = Array.isArray(body.items) ? body.items.slice(0, 50) : []
+  const items = rawItems.map((raw, index) => {
+    const value = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+    return {
+      id: smartText(value.id, 160) || `item-${index}`,
+      title: smartText(value.title, 200),
+      category: smartText(value.category, 80),
+      city: smartNullableText(value.city, 100),
+      description: smartText(value.description, 400),
+      budget: smartNullableText(value.budget, 120),
+      duration: smartNullableText(value.duration, 120),
+    }
+  }).filter((item) => item.title)
+  if (!items.length) {
+    res.json({ items: [] })
+    return
+  }
+
+  const resolved = new Map<string, { budget: string; duration: string; source: 'gigachat' | 'fallback' | 'existing' }>()
+  const pending: Array<{ item: typeof items[number]; cacheKey: string }> = []
+
+  for (const item of items) {
+    if (item.budget && item.duration) {
+      resolved.set(item.id, { budget: item.budget, duration: item.duration, source: 'existing' })
+      continue
+    }
+    const cacheKey = JSON.stringify([item.id, item.title, item.category, item.city, item.description, item.budget, item.duration])
+    const cached = searchEnrichmentCache.get(cacheKey)
+    if (cached && cached.expiresAt > Date.now()) {
+      resolved.set(item.id, cached.value)
+      continue
+    }
+    pending.push({ item, cacheKey })
+  }
+
+  let parsed: Record<string, unknown> | null = null
+  if (pending.length) {
+    try {
+      parsed = await callGigachatSearchEnrichment(
+        SEARCH_ENRICHMENT_SYSTEM_PROMPT,
+        JSON.stringify({ currentCity, items: pending.map(({ item }) => item) }, null, 2),
+      )
+    } catch (error) {
+      console.error('Search enrichment LLM failed, using fallback', error)
+    }
+    const rawResult = parsed?.items
+    const llmItems = Array.isArray(rawResult)
+      ? rawResult.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+      : []
+    const byId = new Map<string, Record<string, unknown>>()
+    for (const value of llmItems) {
+      const id = smartText(value.id, 160)
+      if (id) byId.set(id, value)
+    }
+    for (const { item, cacheKey } of pending) {
+      const fallback = fallbackEnrichment(item)
+      const candidate = byId.get(item.id)
+        || llmItems.find((value) => smartText(value.title, 200).toLowerCase() === item.title.toLowerCase())
+      const budget = item.budget || normalizeEnrichmentBudget(candidate?.budget, fallback.budget)
+      const duration = item.duration || normalizeEnrichmentDuration(candidate?.duration, fallback.duration)
+      const value = {
+        budget,
+        duration,
+        source: candidate ? 'gigachat' as const : 'fallback' as const,
+      }
+      resolved.set(item.id, value)
+      searchEnrichmentCache.set(cacheKey, { expiresAt: Date.now() + SEARCH_ENRICHMENT_TTL_MS, value })
+    }
+  }
+
+  res.json({
+    items: items.map((item) => ({
+      id: item.id,
+      ...(resolved.get(item.id) || { ...fallbackEnrichment(item), source: 'fallback' as const }),
+    })),
   })
 })
 

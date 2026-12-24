@@ -195,6 +195,33 @@ export async function requestSmartSearch(payload: {
   })
 }
 
+export type CatalogEnrichmentItem = {
+  id: string
+  title: string
+  category: string
+  city?: string
+  description: string
+  budget?: string | null
+  duration?: string | null
+}
+
+export type CatalogEnrichmentResult = {
+  id: string
+  budget: string
+  duration: string
+  source?: 'gigachat' | 'fallback' | 'existing'
+}
+
+export async function enrichSearchCatalog(payload: {
+  city: string
+  items: CatalogEnrichmentItem[]
+}) {
+  return request<{ items: CatalogEnrichmentResult[] }>('/api/search/enrich', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export async function fetchOffers(preferences: TripPreferences) {
   return request<OffersPayload>('/api/offers', {
     method: 'POST',
