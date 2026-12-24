@@ -1689,13 +1689,6 @@ function Wizard({
               <span>{formatRubles(budgetSliderMin)}</span>
               <span>{formatRubles(budgetSliderMax)}+</span>
             </div>
-            <p>
-              {`Еда, билеты и транспорт. Без жилья и дороги до города.${
-                budgetMode === 'total'
-                  ? ` Расчёт для ${tripGuests} чел. на ${formatDayCount(tripDays)}.`
-                  : ''
-              }`}
-            </p>
           </div>
           <div className="budget-section">
             <label className="field-label" htmlFor="trip-wishes">Личные пожелания</label>
