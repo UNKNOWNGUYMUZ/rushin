@@ -3954,15 +3954,15 @@
 .city-picker-list button {
   min-height: 42px;
   padding: 4px 12px;
-  grid-template-columns: 18px minmax(0, 1fr) 18px;
-  gap: 10px;
-  font: 400 15px/1.2 "Unbounded", sans-serif;
+  grid-template-columns: 16px minmax(0, 1fr) 16px;
+  gap: 8px;
+  font: 400 14px/1.2 "Unbounded", sans-serif;
   color: #192534;
 }
 
 .city-picker-list button svg {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
   color: #0351fc;
 }
 
