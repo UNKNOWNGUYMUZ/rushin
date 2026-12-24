@@ -1376,7 +1376,7 @@
   align-items: center;
   gap: 7px;
   padding: 0 12px;
-  font: 300 10px/14px "Unbounded", sans-serif;
+  font: 400 10px/14px "Unbounded", sans-serif;
   white-space: nowrap;
 }
 .budget-slider {
