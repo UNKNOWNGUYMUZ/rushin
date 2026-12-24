@@ -236,12 +236,12 @@ function BottomNav({
   active: Screen
   onChange: (screen: Screen) => void
 }) {
-  const items: { id: Screen; label: string; icon: typeof Home }[] = [
-    { id: 'home', label: 'Главная', icon: Home },
-    { id: 'wizard', label: 'Планер', icon: ClipboardList },
-    { id: 'routes', label: 'Маршруты', icon: Map },
-    { id: 'favorites', label: 'Избранное', icon: Heart },
-    { id: 'profile', label: 'Профиль', icon: UserRound },
+  const items: { id: Screen; label: string; icon: typeof Home; iconSize: number }[] = [
+    { id: 'home', label: 'Главная', icon: Home, iconSize: 19 },
+    { id: 'wizard', label: 'Планер', icon: ClipboardList, iconSize: 19 },
+    { id: 'routes', label: 'Маршруты', icon: Map, iconSize: 21 },
+    { id: 'favorites', label: 'Избранное', icon: Heart, iconSize: 21 },
+    { id: 'profile', label: 'Профиль', icon: UserRound, iconSize: 19 },
   ]
 
   return (
@@ -258,7 +258,7 @@ function BottomNav({
             }}
             type="button"
           >
-            <Icon size={19} strokeWidth={2} />
+            <Icon size={item.iconSize} strokeWidth={2} />
             <span>{item.label}</span>
           </button>
         )
