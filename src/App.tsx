@@ -65,6 +65,8 @@ import {
   requestSmartSearch,
   enrichSearchCatalog,
   type OffersPayload,
+  type ServerTicket,
+  type ServerTicketLeg,
   type HomePlace,
   type HomeEvent,
   getPartners,
@@ -83,6 +85,8 @@ import {
 } from './smartSearch'
 import { getVkUserInfo, isVkMiniApp, openVkLink, shareVkText, vkHaptic, type VkUser } from './vk'
 import { CITY_PHOTOS, CITY_PHOTO_LIST, findCityPhoto, photoCredit } from './photos'
+
+const OFFERS_NOTICE_STORAGE_KEY = 'rusin-offers-notice-accepted-v1'
 import { placeAttribution, placeDisplayTitle } from './placeUtils'
 import './App.css'
 
@@ -942,6 +946,7 @@ function HomePage({
               >
                 <Heart size={14} fill={isPlaceFavorite('Санкт-Петербург') ? 'currentColor' : 'none'} />
               </button>
+              <ImageAdBadge />
               <div className="hero-copy">
                 <small>СЕВЕРНАЯ СТОЛИЦА РОССИИ</small>
                 <strong><span>Санкт</span><i>-</i><span>Петербург</span></strong>
@@ -981,6 +986,7 @@ function HomePage({
                       >
                         <Heart size={12} fill={isPlaceFavorite(item.title) ? 'currentColor' : 'none'} />
                       </button>
+                      <ImageAdBadge />
                       <div><strong>{item.title}</strong><small>{item.description}</small></div>
                     </article>
                   ))}
@@ -1039,6 +1045,7 @@ function HomePage({
                               <small>РУСИН</small>
                             </span>
                           )}
+                          {imageUrl && <ImageAdBadge />}
                         </span>
                         <span className="place-card-body">
                           <span className="place-card-category">{place.category}</span>
@@ -1131,6 +1138,7 @@ function HomePage({
                     <small>РУСИН</small>
                   </span>
                 )}
+                {detailImage && <ImageAdBadge />}
               </div>
               <span className="place-card-category">{selectedPlace.category} · {selectedPlace.city}</span>
               <h2>{selectedPlace.title}</h2>
@@ -1835,6 +1843,7 @@ type TicketLeg = {
 type TicketComparison = {
   label: string
   benchmarkLabel: string
+  tone: 'better' | 'worse' | 'same'
 }
 
 type TicketCard = {
@@ -1842,12 +1851,165 @@ type TicketCard = {
   price: string | null
   amount: number | null
   legs: TicketLeg[]
+  returnLegs: TicketLeg[]
   isTransfer: boolean
   transferLabel: string | null
+  returnIsTransfer: boolean
+  returnTransferLabel: string | null
   comparison: TicketComparison | null
 }
 
 type OfferCards = { hotels: HotelCard[]; tickets: TicketCard[] }
+
+function ImageAdBadge() {
+  return <span className="image-ad-badge">Реклама</span>
+}
+
+function mergeRoundTripOffers(outbound: OffersPayload, inbound: OffersPayload | null): OffersPayload {
+  if (!inbound || !inbound.tickets.length) return outbound
+  const usedReturnIds = new Set<string>()
+  const tickets: ServerTicket[] = outbound.tickets.map((ticket) => {
+    const outboundIsTransfer = Boolean(ticket.hasTransfers || (ticket.legs?.length ?? 0) > 1)
+    const candidates = inbound.tickets.filter((item) => item.mode === ticket.mode)
+    const outboundNumber = ticket.legs?.[0]?.trainNumber
+    const exact = outboundNumber
+      ? candidates.find((item) => !usedReturnIds.has(item.id) && item.legs?.[0]?.trainNumber === outboundNumber)
+      : undefined
+    const sameKind = candidates.find((item) => !usedReturnIds.has(item.id)
+      && Boolean(item.hasTransfers || (item.legs?.length ?? 0) > 1) === outboundIsTransfer)
+    const fallback = candidates.find((item) => !usedReturnIds.has(item.id))
+    const returnTicket = exact || sameKind || fallback
+    if (!returnTicket) {
+      return {
+        ...ticket,
+        pricePerPerson: null,
+        returnLegs: [],
+        returnPricePerPerson: null,
+        returnTransferMinutes: null,
+        returnTransferHub: null,
+        returnHasTransfers: false,
+      }
+    }
+    usedReturnIds.add(returnTicket.id)
+    const returnLegs: ServerTicketLeg[] = returnTicket.legs?.length
+      ? returnTicket.legs
+      : [{
+          fromStation: returnTicket.fromStation,
+          toStation: returnTicket.toStation,
+          departTime: returnTicket.departTime,
+          arriveTime: returnTicket.arriveTime,
+          departDayOffset: 0,
+          arriveDayOffset: 0,
+          durationMinutes: returnTicket.durationMinutes ?? null,
+          pricePerPerson: returnTicket.pricePerPerson,
+          priceSource: returnTicket.priceSource,
+        }]
+    return {
+      ...ticket,
+      pricePerPerson: ticket.pricePerPerson !== null && returnTicket.pricePerPerson !== null
+        ? ticket.pricePerPerson + returnTicket.pricePerPerson
+        : null,
+      returnLegs,
+      returnPricePerPerson: returnTicket.pricePerPerson,
+      returnTransferMinutes: returnTicket.transferMinutes,
+      returnTransferHub: returnTicket.transferHub,
+      returnHasTransfers: Boolean(returnTicket.hasTransfers || returnLegs.length > 1),
+      returnTitle: returnTicket.title,
+    }
+  })
+  return { ...outbound, tickets }
+}
+
+function mapTicketLegs(
+  rawLegs: ServerTicketLeg[],
+  baseDate: string,
+  guests: number,
+  isTransfer: boolean,
+  ticketSource: ServerTicket['source'],
+): TicketLeg[] {
+  return rawLegs.map((leg) => {
+    const legAmount = leg.pricePerPerson === null || leg.pricePerPerson === undefined ? null : leg.pricePerPerson * guests
+    const duration = leg.durationMinutes
+      ? formatDurationShort(leg.durationMinutes)
+      : !isTransfer && ticketSource === 'tutu-directions'
+        ? 'на Туту'
+        : ''
+    const categoryLabel = leg.category === 'common'
+      ? 'общий'
+      : leg.category === 'econom'
+        ? 'эконом'
+        : leg.category
+    const trainLabel = leg.trainNumber
+      ? `Поезд ${leg.trainNumber}${categoryLabel ? ` · ${categoryLabel}` : ''}`
+      : categoryLabel
+        ? `Поезд · ${categoryLabel}`
+        : ''
+    return {
+      departure: leg.departTime,
+      departureDate: formatTripDateAtOffset(baseDate, leg.departDayOffset ?? 0),
+      departureStation: leg.fromStation,
+      arrival: leg.arriveTime,
+      arrivalDate: formatTripDateAtOffset(baseDate, leg.arriveDayOffset ?? 0),
+      arrivalStation: leg.toStation,
+      duration,
+      trainLabel,
+      price: isTransfer ? (legAmount === null ? null : formatRubles(legAmount)) : undefined,
+    }
+  })
+}
+
+function TicketRouteBlock({
+  legs,
+  transferLabel,
+  isTransfer,
+  guestCount,
+  direction,
+}: {
+  legs: TicketLeg[]
+  transferLabel: string | null
+  isTransfer: boolean
+  guestCount: number
+  direction: string
+}) {
+  return (
+    <div className="ticket-direction">
+      <span className="ticket-direction-label">{direction}</span>
+      {legs.map((leg, index) => (
+        <div className="ticket-leg-group" key={`${direction}-${leg.departureDate}-${leg.departureStation}-${index}`}>
+          {index > 0 && transferLabel && (
+            <div className="ticket-transfer-note">
+              {transferLabel.split(' · ').map((part, partIndex) => (
+                <span className="ticket-transfer-part" key={`${part}-${partIndex}`}>
+                  {partIndex > 0 && <i className="ticket-transfer-sep">·</i>}
+                  {part}
+                </span>
+              ))}
+            </div>
+          )}
+          <div className={isTransfer ? 'ticket-leg transfer-leg' : 'ticket-leg'}>
+            <div className="ticket-stop">
+              <b>{leg.departure}</b>
+              <small>{leg.departureDate}</small>
+              <em>{leg.departureStation}</em>
+            </div>
+            <div className="route-track"><span>{leg.duration || '—'}</span></div>
+            <div className="ticket-stop arrival">
+              <b>{leg.arrival}</b>
+              <small>{leg.arrivalDate}</small>
+              <em>{leg.arrivalStation}</em>
+            </div>
+            {isTransfer && (
+              <div className="ticket-leg-meta">
+                <span>Плечо {index + 1}{leg.trainLabel ? ` · ${leg.trainLabel}` : ' · поезд'}</span>
+                <span>{leg.price ? `${leg.price} на ${guestCount}` : 'цена не подтверждена'}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferences): OfferCards {
   const nights = Math.max(1, getTripDayCount(preferences.startDate, preferences.endDate) - 1)
@@ -1894,37 +2056,12 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
           durationMinutes: ticket.durationMinutes ?? null,
           pricePerPerson: ticket.pricePerPerson,
         }]
-    const legs: TicketLeg[] = rawLegs.map((leg) => {
-      const legAmount = leg.pricePerPerson === null || leg.pricePerPerson === undefined
-        ? null
-        : leg.pricePerPerson * guests
-      const duration = leg.durationMinutes
-        ? formatDurationShort(leg.durationMinutes)
-        : !isTransfer && ticket.source === 'tutu-directions'
-          ? 'на Туту'
-          : ''
-      const categoryLabel = leg.category === 'common'
-        ? 'общий'
-        : leg.category === 'econom'
-          ? 'эконом'
-          : leg.category
-      const trainLabel = leg.trainNumber
-        ? `Поезд ${leg.trainNumber}${categoryLabel ? ` · ${categoryLabel}` : ''}`
-        : categoryLabel
-          ? `Поезд · ${categoryLabel}`
-          : ''
-      return {
-        departure: leg.departTime,
-        departureDate: formatTripDateAtOffset(preferences.startDate, leg.departDayOffset ?? 0),
-        departureStation: leg.fromStation,
-        arrival: leg.arriveTime,
-        arrivalDate: formatTripDateAtOffset(preferences.startDate, leg.arriveDayOffset ?? 0),
-        arrivalStation: leg.toStation,
-        duration,
-        trainLabel,
-        price: isTransfer ? (legAmount === null ? null : formatRubles(legAmount)) : undefined,
-      }
-    })
+    const legs = mapTicketLegs(rawLegs, preferences.startDate, guests, isTransfer, ticket.source)
+    const rawReturnLegs = ticket.returnLegs ?? []
+    const returnIsTransfer = rawReturnLegs.length > 0 && Boolean(ticket.returnHasTransfers || rawReturnLegs.length > 1)
+    const returnLegs = rawReturnLegs.length > 0
+      ? mapTicketLegs(rawReturnLegs, preferences.endDate, guests, returnIsTransfer, ticket.source)
+      : []
     const comparison: TicketComparison | null = isTransfer && amount !== null && directBenchmark !== null
       ? (() => {
           const difference = amount - directBenchmark
@@ -1933,19 +2070,26 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
             : difference > 0
               ? `Дороже на: ${formatRubles(difference)}`
               : 'Цена как у прямого поезда'
-          return { label, benchmarkLabel: directBenchmarkLabel }
+          const tone: TicketComparison['tone'] = difference < 0 ? 'better' : difference > 0 ? 'worse' : 'same'
+          return { label, benchmarkLabel: directBenchmarkLabel, tone }
         })()
       : null
     const transferLabel = isTransfer && (ticket.transferHub || ticket.transferMinutes)
       ? `${ticket.transferHub ? `Пересадка: ${ticket.transferHub}` : 'Пересадка'}${ticket.transferMinutes ? ` · ожидание ${formatDurationShort(ticket.transferMinutes)}` : ''}`
+      : null
+    const returnTransferLabel = returnIsTransfer && (ticket.returnTransferHub || ticket.returnTransferMinutes)
+      ? `${ticket.returnTransferHub ? `Пересадка: ${ticket.returnTransferHub}` : 'Пересадка'}${ticket.returnTransferMinutes ? ` · ожидание ${formatDurationShort(ticket.returnTransferMinutes)}` : ''}`
       : null
     return {
       title: ticket.title,
       price: amount === null ? null : formatRubles(amount),
       amount,
       legs,
+      returnLegs,
       isTransfer,
       transferLabel,
+      returnIsTransfer,
+      returnTransferLabel,
       comparison,
     }
   })
@@ -2028,6 +2172,13 @@ function OffersPage({
   offers: OffersPayload | null
   offersLoading: boolean
 }) {
+  const [noticeAccepted, setNoticeAccepted] = useState(() => {
+    try {
+      return window.localStorage.getItem(OFFERS_NOTICE_STORAGE_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
   if (offersLoading) {
     return <OffersLoadingScreen onBack={onBack} />
   }
@@ -2036,24 +2187,29 @@ function OffersPage({
   const isFavorite = (category: OfferCategory, title: string) =>
     favorites.some((item) => item.category === category && item.title === title)
   const hasCompleteSelection = Boolean(selections.hotel && selections.ticket)
+  const canGenerate = hasCompleteSelection && noticeAccepted
   const guestCount = preferences.adults + preferences.children
   const partnerFor = (category: Partner['category']) =>
     partners.find((partner) => partner.category === category)
+  const acceptNotice = () => {
+    setNoticeAccepted(true)
+    try {
+      window.localStorage.setItem(OFFERS_NOTICE_STORAGE_KEY, '1')
+    } catch {
+      // localStorage may be unavailable
+    }
+  }
 
   return (
-    <main className="page offers-page">
+    <main className={noticeAccepted ? 'page offers-page' : 'page offers-page has-notice'}>
       <header className="offers-header">
         <button className="icon-button" type="button" onClick={onBack}><ArrowLeft size={22} /></button>
         <Brand />
         <div />
       </header>
-      <p className="offers-context">
-        {preferences.city} · {formatTripRange(preferences.startDate, preferences.endDate)} · {formatGuestCount(preferences.adults, preferences.children)}
-      </p>
       <section className="offer-section hotels-section">
         <div className="hotels-heading">
           <h2>Где остановиться</h2>
-          <small className="partner-disclosure">Реклама. ООО «Бронирование гостиниц». ИНН 7703389880.</small>
         </div>
         <div className="hotel-list">
           {cards.hotels.map((offer) => {
@@ -2061,13 +2217,16 @@ function OffersPage({
             return (
               <article className={isSelected ? 'hotel-card selected' : 'hotel-card'} key={offer.title}>
                 {offer.image && (
-                  <img
-                    src={offer.image}
-                    alt=""
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    onError={(event) => { event.currentTarget.style.display = 'none' }}
-                  />
+                  <div className="hotel-card-media">
+                    <img
+                      src={offer.image}
+                      alt=""
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      onError={(event) => { event.currentTarget.parentElement?.style.setProperty('display', 'none') }}
+                    />
+                    <ImageAdBadge />
+                  </div>
                 )}
                 <div className="hotel-copy">
                   <strong>{offer.title}</strong>
@@ -2112,35 +2271,25 @@ function OffersPage({
               <article className={isSelected ? 'ticket-card selected' : 'ticket-card'} key={ticket.title}>
                 <strong className="ticket-title">{ticket.title}</strong>
                 <div className="ticket-legs">
-                  {ticket.legs.map((leg, index) => (
-                    <div className="ticket-leg-group" key={`${leg.departureDate}-${leg.departureStation}-${index}`}>
-                      {index > 0 && ticket.transferLabel && (
-                        <div className="ticket-transfer-note">{ticket.transferLabel}</div>
-                      )}
-                      <div className={ticket.isTransfer ? 'ticket-leg transfer-leg' : 'ticket-leg'}>
-                        <div className="ticket-stop">
-                          <b>{leg.departure}</b>
-                          <small>{leg.departureDate}</small>
-                          <em>{leg.departureStation}</em>
-                        </div>
-                        <div className="route-track"><span>{leg.duration || '—'}</span></div>
-                        <div className="ticket-stop arrival">
-                          <b>{leg.arrival}</b>
-                          <small>{leg.arrivalDate}</small>
-                          <em>{leg.arrivalStation}</em>
-                        </div>
-                        {ticket.isTransfer && (
-                          <div className="ticket-leg-meta">
-                            <span>Плечо {index + 1}{leg.trainLabel ? ` · ${leg.trainLabel}` : ' · поезд'}</span>
-                            <span>{leg.price ? `${leg.price} на ${guestCount}` : 'цена не подтверждена'}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                  <TicketRouteBlock
+                    legs={ticket.legs}
+                    transferLabel={ticket.transferLabel}
+                    isTransfer={ticket.isTransfer}
+                    guestCount={guestCount}
+                    direction="Туда"
+                  />
+                  {ticket.returnLegs.length > 0 && (
+                    <TicketRouteBlock
+                      legs={ticket.returnLegs}
+                      transferLabel={ticket.returnTransferLabel}
+                      isTransfer={ticket.returnIsTransfer}
+                      guestCount={guestCount}
+                      direction="Обратно"
+                    />
+                  )}
                 </div>
                 {ticket.comparison && (
-                  <div className="ticket-economy">
+                  <div className={`ticket-economy ${ticket.comparison.tone}`}>
                     <strong>{ticket.comparison.label}</strong>
                     <small>{ticket.comparison.benchmarkLabel}</small>
                   </div>
@@ -2150,7 +2299,7 @@ function OffersPage({
                     {ticket.price ? (
                       <>
                         <b>{ticket.isTransfer ? `Итого: ${ticket.price}` : ticket.price}</b>
-                        <small>на {guestCount} чел.</small>
+                        <small>туда-обратно · на {guestCount} чел.</small>
                       </>
                     ) : (
                       <>
@@ -2186,14 +2335,25 @@ function OffersPage({
         </div>
       </section>
 
-      <small className="offers-help">
-        {hasCompleteSelection
-          ? 'Выборы сохранены. Можно собрать маршрут.'
-          : 'Выберите вариант жилья и билета.'}
-      </small>
-      <button className="primary offers-primary" type="button" onClick={onDone} disabled={!hasCompleteSelection}>
+      <button className="primary offers-primary" type="button" onClick={onDone} disabled={!canGenerate}>
         Сформировать маршрут <ArrowRight size={18} />
       </button>
+      <small className="offers-help">
+        {!hasCompleteSelection
+          ? 'Выберите вариант жилья и билета.'
+          : !noticeAccepted
+            ? 'Подтвердите согласие с условиями, чтобы сформировать маршрут.'
+            : 'Выборы сохранены. Можно собрать маршрут.'}
+      </small>
+      {!noticeAccepted && (
+        <aside className="offers-notice" role="dialog" aria-label="Уведомление о ценах и ответственности">
+          <p>
+            Цены являются примерными и ориентировочными. Сервис «Русин» не несёт ответственности за возврат билетов
+            и иные обязательства по покупке — оформление и покупка происходят на сайте партнёра.
+          </p>
+          <button className="offers-notice-accept" type="button" onClick={acceptNotice}>Согласен</button>
+        </aside>
+      )}
     </main>
   )
 }
@@ -2320,6 +2480,7 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
         <Brand /><div />
       </header>
       <div className="itinerary-hero" style={{ backgroundImage: cityBackground(preferences.city) }} title={cityPhotoCredit(preferences.city)}>
+        <ImageAdBadge />
         <span className="itinerary-category">{preferences.interests[0] || 'Путешествие'}</span>
         <div className="itinerary-city">
           <small>{preferences.city === 'Санкт-Петербург' ? 'СЕВЕРНАЯ СТОЛИЦА РОССИИ' : 'ГОРОД В ВАШЕМ МАРШРУТЕ'}</small>
@@ -2454,7 +2615,12 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
                 </div>
                 <div className="stop-details">
                   <article className="stop-card">
-                    {stop.image && <img src={stop.image} alt="" />}
+                    {stop.image && (
+                      <span className="stop-card-media">
+                        <img src={stop.image} alt="" />
+                        <ImageAdBadge />
+                      </span>
+                    )}
                     <strong>{stop.title}</strong>
                     <small>{stop.duration}</small>
                     <p>{stop.description}</p>
@@ -2535,9 +2701,10 @@ function RoutesPage({
           type="button"
           onClick={() => onOpen(trip.id)}
           style={{ backgroundImage: cityBackground(trip.preferences.city) }}
-          title={cityPhotoCredit(trip.preferences.city)}
-        >
-          <span className="route-category">{trip.preferences.interests[0] || 'Путешествие'}</span>
+        title={cityPhotoCredit(trip.preferences.city)}
+      >
+        <ImageAdBadge />
+        <span className="route-category">{trip.preferences.interests[0] || 'Путешествие'}</span>
           <div className="route-card-content">
             <small>ВАШ МАРШРУТ</small>
             <strong>{trip.preferences.city}</strong>
@@ -3377,11 +3544,22 @@ function App() {
     let cancelled = false
     setOffersLoading(true)
     setOffers(null)
-    void fetchOffers(appState.preferences).then((result) => {
+    const returnPreferences: TripPreferences = {
+      ...appState.preferences,
+      city: appState.preferences.origin,
+      origin: appState.preferences.city,
+      startDate: appState.preferences.endDate,
+      endDate: appState.preferences.endDate,
+    }
+    void Promise.all([
+      fetchOffers(appState.preferences),
+      fetchOffers(returnPreferences),
+    ]).then(([outboundResult, returnResult]) => {
       if (cancelled) return
-      if (result.data) {
-        offersCacheRef.current = { key: queryKey, data: result.data }
-        setOffers(result.data)
+      if (outboundResult.data) {
+        const merged = mergeRoundTripOffers(outboundResult.data, returnResult.data ?? null)
+        offersCacheRef.current = { key: queryKey, data: merged }
+        setOffers(merged)
       }
       setOffersLoading(false)
     })

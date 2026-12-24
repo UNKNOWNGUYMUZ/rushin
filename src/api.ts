@@ -148,6 +148,12 @@ export type ServerTicket = {
   source?: 'tutu-directions' | 'tutu-prices' | 'travelpayouts' | 'fallback'
   link: string
   legs?: ServerTicketLeg[]
+  returnLegs?: ServerTicketLeg[]
+  returnPricePerPerson?: number | null
+  returnTransferMinutes?: number | null
+  returnTransferHub?: string | null
+  returnHasTransfers?: boolean
+  returnTitle?: string
 }
 
 export type ServerStay = {

@@ -38,6 +38,20 @@
   scrollbar-width: none;
 }
 .page::-webkit-scrollbar { display: none; }
+.image-ad-badge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 4;
+  padding: 4px 7px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, .55);
+  color: #fff;
+  font: 500 7px/10px "Unbounded", sans-serif;
+  letter-spacing: .02em;
+  pointer-events: none;
+  white-space: nowrap;
+}
 
 .brand {
   color: var(--blue);
@@ -1716,13 +1730,21 @@
 .ticket-card.selected {
   box-shadow: inset 0 0 0 1px #b8ddec;
 }
-.hotel-card > img {
+.hotel-card-media {
+  position: relative;
   display: block;
   width: 100%;
   height: 120px;
   flex: 0 0 120px;
-  object-fit: cover;
   border-radius: 14px;
+  overflow: hidden;
+}
+.hotel-card-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 .hotel-copy {
   display: flex;
@@ -1746,18 +1768,24 @@
 .hotel-footer,
 .ticket-footer {
   display: flex;
+  flex-wrap: nowrap;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
+  min-width: 0;
   border-top: 1px solid #626262;
 }
 .hotel-footer {
   margin-top: auto;
   padding-top: 8px;
 }
-.hotel-footer span,
-.ticket-footer span {
+.hotel-footer > span,
+.ticket-footer > span {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
 }
 .hotel-footer b,
 .ticket-footer b {
@@ -1781,6 +1809,12 @@
   white-space: nowrap;
 }
 .offer-actions { display: flex; align-items: center; gap: 8px; }
+.hotel-footer .offer-actions,
+.ticket-footer .offer-actions {
+  flex: 0 0 auto;
+  margin-left: 0;
+  gap: 6px;
+}
 .offer-actions .offer-favorite {
   width: 35px;
   height: 35px;
@@ -1807,10 +1841,40 @@
 }
 .offers-help {
   display: block;
-  margin: 8px 0 10px;
+  margin: 8px 0 0;
   color: #626262;
   text-align: center;
-  font: 300 11px/16px "Unbounded", sans-serif;
+  font: 400 11px/16px "Montserrat", sans-serif;
+}
+.offers-page.has-notice { padding-bottom: 210px; }
+.offers-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  z-index: 70;
+  width: min(390px, 100vw);
+  box-sizing: border-box;
+  padding: 14px 16px calc(14px + max(var(--vk-safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+  border-top: 1px solid #dfe3e8;
+  border-radius: 18px 18px 0 0;
+  background: #fff;
+  color: #374151;
+  box-shadow: 0 -4px 18px rgba(16, 25, 38, .12);
+}
+.offers-notice p {
+  margin: 0 0 10px;
+  font: 400 11px/16px "Montserrat", sans-serif;
+}
+.offers-notice-accept {
+  width: 100%;
+  height: 38px;
+  border: 0;
+  border-radius: 12px;
+  background: #192534;
+  color: #fff;
+  font: 500 11px/14px "Unbounded", sans-serif;
+  cursor: pointer;
 }
 .offers-primary:disabled { opacity: .5; cursor: not-allowed; }
 
@@ -2082,8 +2146,22 @@
 .ticket-legs {
   display: flex;
   flex-direction: column;
+  gap: 6px;
   margin-top: 8px;
   min-width: 0;
+}
+.ticket-direction { min-width: 0; }
+.ticket-direction + .ticket-direction {
+  padding-top: 7px;
+  border-top: 1px dashed #e5e7eb;
+}
+.ticket-direction-label {
+  display: block;
+  margin-bottom: 3px;
+  color: #53636d;
+  font: 500 8px/11px "Unbounded", sans-serif;
+  letter-spacing: .03em;
+  text-transform: uppercase;
 }
 .ticket-leg-group { min-width: 0; }
 .ticket-leg {
@@ -2112,16 +2190,19 @@
   white-space: nowrap;
 }
 .ticket-stop em {
-  overflow: hidden;
+  overflow: visible;
+  max-width: 100%;
   color: #626262;
-  font: normal 300 9px/13px "Unbounded", sans-serif;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font: normal 300 8.5px/12px "Unbounded", sans-serif;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ticket-stop.arrival {
   align-items: flex-end;
   text-align: right;
 }
+.ticket-stop.arrival em { text-align: right; }
 .route-track {
   position: relative;
   display: flex;
@@ -2171,28 +2252,42 @@
 }
 .ticket-transfer-note {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  margin: 2px 0;
-  padding: 5px 8px;
+  gap: 4px 7px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 4px auto;
+  padding: 7px 10px;
   border-radius: 12px;
-  background: #edf3ff;
-  color: #0351fc;
-  font: 400 8.5px/11px "Unbounded", sans-serif;
+  background: #F2F4F7;
+  color: #D92D20;
+  font: 500 8.5px/12px "Unbounded", sans-serif;
   text-align: center;
   overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+.ticket-transfer-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.ticket-transfer-sep {
+  font-style: normal;
+  opacity: .7;
 }
 .ticket-economy {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
   margin-top: 8px;
-  padding: 7px 9px;
+  padding: 8px 10px;
   border-radius: 14px;
-  background: #f4f8ff;
-  color: #192534;
+  background: #F2F4F7;
+  color: #374151;
   font: 300 8.5px/12px "Unbounded", sans-serif;
   min-width: 0;
 }
@@ -2201,25 +2296,30 @@
   font: 500 9px/13px "Unbounded", sans-serif;
   overflow-wrap: anywhere;
 }
+.ticket-economy.worse strong {
+  color: #D92D20;
+  font-weight: 600;
+}
 .ticket-economy small {
-  color: #626262;
-  font: 300 8.5px/12px "Unbounded", sans-serif;
+  color: #374151;
+  font: 400 8.5px/12px "Unbounded", sans-serif;
   overflow-wrap: anywhere;
 }
 .ticket-footer {
   margin-top: auto;
   padding-top: 10px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
 }
 .ticket-price {
-  flex: 1 1 145px;
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
 }
 .ticket-footer b {
@@ -2239,13 +2339,13 @@
   overflow-wrap: anywhere;
 }
 .ticket-footer .ticket-price small { overflow-wrap: anywhere; }
-.ticket-footer button { align-self: flex-start; }
+.ticket-footer button { align-self: center; }
 .ticket-footer .offer-actions {
-  flex: 0 1 auto;
-  margin-left: auto;
+  flex: 0 0 auto;
+  margin-left: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 .favorite-card footer {
@@ -2548,7 +2648,13 @@
   flex-direction: column;
   gap: 8px;
 }
-.stop-card img { width: 100%; height: 120px; border-radius: 12px; object-fit: cover; }
+.stop-card-media { position: relative; display: block; width: 100%; height: 120px; border-radius: 12px; overflow: hidden; }
+.stop-card-media img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.hero-card .image-ad-badge { top: 20px; right: 64px; bottom: auto; }
+.recommendation .image-ad-badge { top: 15px; right: 50px; bottom: auto; padding: 3px 6px; font-size: 6.5px; }
+.itinerary-hero .image-ad-badge,
+.route-card .image-ad-badge { top: 16px; right: 16px; bottom: auto; }
+.place-detail-media .image-ad-badge { right: 10px; bottom: 10px; }
 .stop-card strong { color: #0351fc; font: 500 12px/16.8px "Unbounded", sans-serif; }
 .stop-card small { color: #1d2a31; font: 300 10px/15px "Unbounded", sans-serif; }
 .stop-card p { margin: 0; color: #626262; font: 300 10px/15px "Unbounded", sans-serif; }
