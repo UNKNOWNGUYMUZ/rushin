@@ -782,9 +782,9 @@ function HomePage({
                     closeCityPicker()
                   }}
                 >
-                  <MapPin size={15} aria-hidden="true" />
+                  <MapPin size={13} aria-hidden="true" />
                   <span>{city}</span>
-                  {selectedCity === city && <Check size={13} aria-hidden="true" />}
+                  {selectedCity === city && <Check size={12} aria-hidden="true" />}
                 </button>
               ))
             ) : (

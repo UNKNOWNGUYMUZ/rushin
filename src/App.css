@@ -3952,17 +3952,17 @@
 }
 
 .city-picker-list button {
-  min-height: 42px;
-  padding: 4px 12px;
-  grid-template-columns: 16px minmax(0, 1fr) 16px;
-  gap: 8px;
-  font: 400 14px/1.2 "Unbounded", sans-serif;
+  min-height: 40px;
+  padding: 3px 10px;
+  grid-template-columns: 14px minmax(0, 1fr) 14px;
+  gap: 7px;
+  font: 400 13px/1.2 "Unbounded", sans-serif;
   color: #192534;
 }
 
 .city-picker-list button svg {
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
   color: #0351fc;
 }
 
