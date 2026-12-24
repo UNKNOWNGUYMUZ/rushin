@@ -2,7 +2,6 @@
 import { createRoot } from 'react-dom/client'
 import '@fontsource/geologica/300.css'
 import '@fontsource/montserrat/400.css'
-import '@fontsource/montserrat/700.css'
 import '@fontsource/unbounded/400.css'
 import '@fontsource/unbounded/300.css'
 import '@fontsource/unbounded/500.css'
