@@ -77,11 +77,11 @@
 }
 
 :root {
-  --glass-chip-bg: rgba(17, 24, 39, .46);
-  --glass-chip-border: rgba(255, 255, 255, .24);
-  --glass-chip-text: rgba(255, 255, 255, .96);
-  --glass-chip-shadow: inset 0 1px 0 rgba(255, 255, 255, .20);
-  --city-title-font: "Unbounded", "Segoe UI", Arial, sans-serif;
+  --glass-chip-bg: rgba(255, 255, 255, .20);
+  --glass-chip-border: rgba(255, 255, 255, .40);
+  --glass-chip-text: rgba(255, 255, 255, .95);
+  --glass-chip-shadow: inset 0 1px 0 rgba(255, 255, 255, .35);
+  --city-title-font: "Unifix SP Demo", "Unbounded", "Segoe UI", Arial, sans-serif;
   --city-title-weight: 400;
   --city-title-tracking: 0;
   --city-title-transform: none;
@@ -151,7 +151,7 @@
   .itinerary-tag.glass-chip,
   .route-category.glass-chip,
   .route-tag.glass-chip {
-    background: rgba(17, 24, 39, .72);
+    background: rgba(17, 24, 39, .48);
   }
 }
 
@@ -176,14 +176,8 @@
   text-transform: var(--city-title-transform);
 }
 
-.hero-copy .city-title,
-.hero-copy .city-title i {
-  font-family: var(--city-title-font);
-  font-weight: var(--city-title-weight);
-}
 .hero-copy .city-title {
-  font-size: 28px;
-  line-height: 25px;
+  font: 400 28px/25px var(--city-title-font);
 }
 
 .recommendation .city-title {
