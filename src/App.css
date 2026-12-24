@@ -747,19 +747,38 @@
   align-items: center;
   gap: 2px;
   font: 300 13px/16px "Geologica", sans-serif;
+  cursor: pointer;
 }
+.section-heading button svg { transition: transform .2s ease; }
+.section-heading button.active { color: #0351fc; }
+.section-heading button.active svg { transform: rotate(90deg); }
+.section-heading button:disabled { opacity: .45; cursor: default; }
+.recommendations-shell {
+  max-height: 203px;
+  overflow: hidden;
+  transition: max-height .3s ease;
+}
+.recommendations-shell.expanded { max-height: 410px; }
 .recommendations {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(1, 199px);
+  grid-auto-columns: calc((100% - 8px) / 2);
   gap: 8px;
   overflow-x: auto;
-  scroll-snap-type: x mandatory;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   padding-bottom: 4px;
+  touch-action: pan-x pan-y;
 }
+.recommendations.expanded { grid-template-rows: repeat(2, 199px); }
+.recommendations.empty { display: block; overflow-x: visible; }
 .recommendations::-webkit-scrollbar { display: none; }
 .recommendation {
-  flex: 0 0 calc((100% - 8px) / 2);
+  width: 100%;
+  min-width: 0;
   height: 199px;
   scroll-snap-align: start;
   border: 0;
@@ -3256,6 +3275,38 @@
   margin: 0;
 }
 .places-grid > .recommendation-empty { grid-column: 1 / -1; }
+.places-scroll {
+  max-height: 188px;
+  overflow: hidden;
+  transition: max-height .3s ease;
+}
+.places-scroll.expanded { max-height: 384px; }
+.places-grid.scrollable {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-template-rows: repeat(1, 184px);
+  grid-auto-columns: calc((100% - 12px) / 2);
+  gap: 12px;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+  touch-action: pan-x pan-y;
+}
+.places-grid.scrollable.expanded { grid-template-rows: repeat(2, 184px); }
+.places-grid.scrollable.empty { display: block; overflow-x: visible; }
+.places-grid.scrollable::-webkit-scrollbar { display: none; }
+.places-grid.scrollable .place-card {
+  width: 100%;
+  height: 184px;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.places-grid.scrollable > .recommendation-empty { grid-column: auto; }
 .place-card {
   width: 100%;
   min-width: 0;

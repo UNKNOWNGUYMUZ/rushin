@@ -434,6 +434,8 @@ function HomePage({
   vkUser: VkUser | null
 }) {
   const [activeCategory, setActiveCategory] = useState<CatalogCategory>('Все')
+  const [isRecommendationsExpanded, setIsRecommendationsExpanded] = useState(false)
+  const [isPlacesExpanded, setIsPlacesExpanded] = useState(false)
   const [isCityPickerOpen, setIsCityPickerOpen] = useState(false)
   const [citySearch, setCitySearch] = useState('')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -640,10 +642,16 @@ function HomePage({
   const visiblePlaces = places.filter((place) =>
     activeCategory === 'Все' || placeCatalogCategory(place.category) === activeCategory,
   )
+  const placesToShow = isPlacesExpanded ? visiblePlaces : visiblePlaces.slice(0, 10)
   const showHero = activeCategory === 'Все' || activeCategory === 'Города'
   const showRecommendations = activeCategory === 'Все' || activeCategory === 'Города' || activeCategory === 'Достопримечательности'
   const showPlaces = activeCategory === 'Все' || activeCategory === 'Достопримечательности' || activeCategory === 'Локации'
   const showEvents = activeCategory === 'Все' || activeCategory === 'События'
+
+  useEffect(() => {
+    setIsRecommendationsExpanded(false)
+    setIsPlacesExpanded(false)
+  }, [activeCategory, selectedCity])
 
   const submitSearch = async () => {
     const query = searchQuery.trim()
@@ -949,27 +957,37 @@ function HomePage({
             <>
               <div className="section-heading">
                 <h2>Рекомендации Русин</h2>
-                <button type="button" onClick={() => setActiveCategory('Все')}>Всё <ArrowRight size={12} /></button>
+                <button
+                  type="button"
+                  className={isRecommendationsExpanded ? 'section-toggle active' : 'section-toggle'}
+                  aria-expanded={isRecommendationsExpanded}
+                  disabled={recommendations.length === 0}
+                  onClick={() => setIsRecommendationsExpanded((value) => !value)}
+                >
+                  {isRecommendationsExpanded ? 'Свернуть' : 'Всё'} <ArrowRight size={12} />
+                </button>
               </div>
-              <div className="recommendations">
-                {recommendations.map((item) => (
-                  <article className="recommendation" key={item.title} style={{ backgroundImage: cardBackground(item.image) }} title={photoCredit(CITY_PHOTOS[item.title])}>
-                    <button className="recommendation-open" type="button" aria-label={`Составить маршрут: ${item.title}`} onClick={onStart} />
-                    <span className="glass-tag">{item.category}</span>
-                    <button
-                      className="recommend-heart"
-                      type="button"
-                      aria-label={isPlaceFavorite(item.title) ? `Убрать ${item.title} из избранного` : `Добавить ${item.title} в избранное`}
-                      onClick={() => onToggleFavorite('place', item.title)}
-                    >
-                      <Heart size={12} fill={isPlaceFavorite(item.title) ? 'currentColor' : 'none'} />
-                    </button>
-                    <div><strong>{item.title}</strong><small>{item.description}</small></div>
-                  </article>
-                ))}
-                {recommendations.length === 0 && (
-                  <div className="recommendation-empty">Пока нет рекомендаций в этой категории</div>
-                )}
+              <div className={isRecommendationsExpanded ? 'recommendations-shell expanded' : 'recommendations-shell'}>
+                <div className={`recommendations${isRecommendationsExpanded ? ' expanded' : ''}${recommendations.length === 0 ? ' empty' : ''}`}>
+                  {recommendations.map((item) => (
+                    <article className="recommendation" key={item.title} style={{ backgroundImage: cardBackground(item.image) }} title={photoCredit(CITY_PHOTOS[item.title])}>
+                      <button className="recommendation-open" type="button" aria-label={`Составить маршрут: ${item.title}`} onClick={onStart} />
+                      <span className="glass-tag">{item.category}</span>
+                      <button
+                        className="recommend-heart"
+                        type="button"
+                        aria-label={isPlaceFavorite(item.title) ? `Убрать ${item.title} из избранного` : `Добавить ${item.title} в избранное`}
+                        onClick={() => onToggleFavorite('place', item.title)}
+                      >
+                        <Heart size={12} fill={isPlaceFavorite(item.title) ? 'currentColor' : 'none'} />
+                      </button>
+                      <div><strong>{item.title}</strong><small>{item.description}</small></div>
+                    </article>
+                  ))}
+                  {recommendations.length === 0 && (
+                    <div className="recommendation-empty">Пока нет рекомендаций в этой категории</div>
+                  )}
+                </div>
               </div>
             </>
           )}
@@ -978,56 +996,66 @@ function HomePage({
             <>
               <div className="section-heading">
                 <h2>{activeCategory === 'Локации' ? 'Локации' : 'Места'} · {selectedCity}</h2>
-                <button type="button" onClick={onStart}>Маршрут <ArrowRight size={12} /></button>
+                <button
+                  type="button"
+                  className={isPlacesExpanded ? 'section-toggle active' : 'section-toggle'}
+                  aria-expanded={isPlacesExpanded}
+                  disabled={visiblePlaces.length === 0}
+                  onClick={() => setIsPlacesExpanded((value) => !value)}
+                >
+                  {isPlacesExpanded ? 'Свернуть' : 'Всё'} <ArrowRight size={12} />
+                </button>
               </div>
               {placesSource && <small className="section-sources">Источники: {placesSource}</small>}
-              <div className="places-grid">
-                {visiblePlaces.map((place) => {
-                  const shortTitle = placeDisplayTitle(place)
-                  const imageUrl = placeImage(place)
-                  return (
-                    <button
-                      className={imageUrl ? 'place-card has-image' : 'place-card'}
-                      type="button"
-                      key={place.id}
-                      onClick={() => setSelectedPlace(place)}
-                      aria-label={`Открыть карточку места: ${shortTitle}`}
-                      title={imageUrl ? placeAttribution(place) : shortTitle}
-                    >
-                      <span
-                        className={imageUrl ? 'place-card-media' : 'place-card-media placeholder'}
-                        aria-hidden="true"
+              <div className={isPlacesExpanded ? 'places-scroll expanded' : 'places-scroll'}>
+                <div className={`places-grid scrollable${isPlacesExpanded ? ' expanded' : ''}${placesToShow.length === 0 ? ' empty' : ''}`}>
+                  {placesToShow.map((place) => {
+                    const shortTitle = placeDisplayTitle(place)
+                    const imageUrl = placeImage(place)
+                    return (
+                      <button
+                        className={imageUrl ? 'place-card has-image' : 'place-card'}
+                        type="button"
+                        key={place.id}
+                        onClick={() => setSelectedPlace(place)}
+                        aria-label={`Открыть карточку места: ${shortTitle}`}
+                        title={imageUrl ? placeAttribution(place) : shortTitle}
                       >
-                        {imageUrl ? (
-                          <img
-                            src={imageUrl}
-                            alt=""
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            onError={() => setFailedPlaceImages((current) => ({ ...current, [place.id]: true }))}
-                          />
-                        ) : (
-                          <span className="place-card-placeholder">
-                            <MapPin size={20} />
-                            <small>РУСИН</small>
-                          </span>
-                        )}
-                      </span>
-                      <span className="place-card-body">
-                        <span className="place-card-category">{place.category}</span>
-                        <strong>{shortTitle}</strong>
-                      </span>
-                    </button>
-                  )
-                })}
-                {placesLoading && visiblePlaces.length === 0 && (
-                  <div className="recommendation-empty">Загружаем места…</div>
-                )}
-                {!placesLoading && visiblePlaces.length === 0 && (
-                  <div className="recommendation-empty">
-                    {activeCategory === 'Все' ? 'Для этого города места пока не загружены' : 'В этой категории мест пока нет'}
-                  </div>
-                )}
+                        <span
+                          className={imageUrl ? 'place-card-media' : 'place-card-media placeholder'}
+                          aria-hidden="true"
+                        >
+                          {imageUrl ? (
+                            <img
+                              src={imageUrl}
+                              alt=""
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              onError={() => setFailedPlaceImages((current) => ({ ...current, [place.id]: true }))}
+                            />
+                          ) : (
+                            <span className="place-card-placeholder">
+                              <MapPin size={20} />
+                              <small>РУСИН</small>
+                            </span>
+                          )}
+                        </span>
+                        <span className="place-card-body">
+                          <span className="place-card-category">{place.category}</span>
+                          <strong>{shortTitle}</strong>
+                        </span>
+                      </button>
+                    )
+                  })}
+                  {placesLoading && visiblePlaces.length === 0 && (
+                    <div className="recommendation-empty">Загружаем места…</div>
+                  )}
+                  {!placesLoading && visiblePlaces.length === 0 && (
+                    <div className="recommendation-empty">
+                      {activeCategory === 'Все' ? 'Для этого города места пока не загружены' : 'В этой категории мест пока нет'}
+                    </div>
+                  )}
+                </div>
               </div>
             </>
           )}
