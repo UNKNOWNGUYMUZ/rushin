@@ -1,4 +1,4 @@
-@font-face {
+﻿@font-face {
   font-family: "Unifix SP Demo";
   src: url("./assets/fonts/UnifixSPDemo.otf") format("opentype");
   font-style: normal;
@@ -3022,5 +3022,73 @@
 
   .itinerary-page > p:first-child {
     margin-top: 24px;
+  }
+}
+
+@media screen {
+  .generation-page {
+    display: flex;
+    flex-direction: column;
+    padding: 0 20px 30px;
+  }
+
+  .generation-page .offers-header {
+    flex: 0 0 auto;
+    margin-bottom: 0;
+  }
+
+  .generation-page .offers-context {
+    position: sticky;
+    top: 64px;
+    z-index: 39;
+    flex: 0 0 auto;
+    margin: 0 -20px;
+    padding: 0 20px 14px;
+    background: #f6f6f6;
+  }
+
+  .generation-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px 0;
+    text-align: center;
+  }
+
+  .generation-page .loading-title {
+    margin: 0;
+    color: #192534;
+    font: 500 22px/28px "Unbounded", sans-serif;
+    text-align: center;
+  }
+
+  .generation-page .loading-subtitle {
+    margin: 0;
+    max-width: 292px;
+    color: #626262;
+    font: 300 11px/17px "Unbounded", sans-serif;
+    text-align: center;
+  }
+
+  .generation-page .loading-progress {
+    width: min(260px, 74%);
+    height: 3px;
+    margin: 6px 0 0;
+    border-radius: 99px;
+    background: #e4ebff;
+    overflow: hidden;
+  }
+
+  .generation-page .loading-progress span {
+    width: 42%;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #0351fc, #7aa2ff);
+    animation: loading-progress 1.5s ease-in-out infinite;
   }
 }

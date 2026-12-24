@@ -1706,20 +1706,6 @@ function RouteGenerationScreen({
   preferences: TripPreferences
   onCancel: () => void
 }) {
-  const [stageIndex, setStageIndex] = useState(0)
-  const stages = [
-    'Учитываем интересы и пожелания',
-    'Подбираем места и занятия по дням',
-    'Проверяем переезды и бюджет',
-  ]
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setStageIndex((current) => Math.min(current + 1, stages.length - 1))
-    }, 1800)
-    return () => window.clearInterval(timer)
-  }, [stages.length])
-
   return (
     <main className="page loading-page generation-page" role="status" aria-live="polite" aria-busy="true">
       <header className="offers-header">
@@ -1732,47 +1718,11 @@ function RouteGenerationScreen({
       <p className="offers-context">
         {preferences.city} · {formatTripRange(preferences.startDate, preferences.endDate)} · {formatGuestCount(preferences.adults, preferences.children)}
       </p>
-      <section className="loading-hero">
-        <div className="loading-orbit loading-orbit-ai" aria-hidden="true">
-          <Sparkles size={32} />
-        </div>
-        <span className="loading-badge">Русин AI</span>
+      <section className="generation-content">
         <h1 className="loading-title">Генерируем маршрут</h1>
         <p className="loading-subtitle">Раскладываем поездку по дням с учётом интересов, темпа, бюджета и ваших пожеланий</p>
         <div className="loading-progress" aria-hidden="true"><span /></div>
-        <div className="loading-stages">
-          {stages.map((stage, index) => (
-            <div
-              className={
-                index < stageIndex
-                  ? 'loading-stage done'
-                  : index === stageIndex
-                    ? 'loading-stage active'
-                    : 'loading-stage'
-              }
-              key={stage}
-            >
-              <span className="loading-stage-icon" aria-hidden="true">
-                {index < stageIndex ? <Check size={13} /> : <span className="loading-stage-pulse" />}
-              </span>
-              <span>{stage}</span>
-            </div>
-          ))}
-        </div>
       </section>
-      <div className="loading-day-skeleton" aria-hidden="true">
-        {[0, 1, 2].map((item) => (
-          <div className="loading-day-card" key={item}>
-            <div className="loading-day-marker" />
-            <div className="loading-day-lines">
-              <span />
-              <span />
-              <span />
-            </div>
-          </div>
-        ))}
-      </div>
-      <small className="loading-bottom-note">Обычно это занимает несколько секунд — не закрывайте экран</small>
     </main>
   )
 }
