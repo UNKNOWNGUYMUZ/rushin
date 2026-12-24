@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -88,6 +88,22 @@ import { getVkUserInfo, isVkMiniApp, openVkLink, shareVkText, vkHaptic, type VkU
 import { CITY_PHOTOS, CITY_PHOTO_LIST, findCityPhoto, photoCredit } from './photos'
 
 const OFFERS_NOTICE_STORAGE_KEY = 'rusin-offers-notice-accepted-v1'
+
+function GlassChip({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <span className={className ? `glass-chip ${className}` : 'glass-chip'}>{children}</span>
+}
+
+function CityTitle({
+  children,
+  className = '',
+  as: Tag = 'strong',
+}: {
+  children: ReactNode
+  className?: string
+  as?: 'strong' | 'span' | 'b'
+}) {
+  return <Tag className={className ? `city-title ${className}` : 'city-title'}>{children}</Tag>
+}
 import { placeAttribution, placeDisplayTitle } from './placeUtils'
 import './App.css'
 
@@ -726,7 +742,7 @@ function HomePage({
         >
           <span className="location-copy">
             <small>Моё местоположение</small>
-            <b>{selectedCity}</b>
+            <CityTitle as="b">{selectedCity}</CityTitle>
           </span>
           <ChevronDown className="location-arrow" size={15} aria-hidden="true" />
         </button>
@@ -943,7 +959,7 @@ function HomePage({
           {showHero && (
             <article className="hero-card" style={{ backgroundImage: `url(${spb})` }} title={photoCredit(spbPhoto)}>
               <button className="hero-open" type="button" aria-label="Составить маршрут: Санкт-Петербург" onClick={onStart} />
-              <span className="glass-tag">Архитектура</span>
+              <GlassChip className="glass-tag">Архитектура</GlassChip>
               <button
                 className="heart-float"
                 type="button"
@@ -957,10 +973,10 @@ function HomePage({
               </button>
               <div className="hero-copy">
                 <small>СЕВЕРНАЯ СТОЛИЦА РОССИИ</small>
-                <strong><span>Санкт</span><i>-</i><span>Петербург</span></strong>
+                <CityTitle><span>Санкт</span><i>-</i><span>Петербург</span></CityTitle>
                 <div className="hero-meta">
-                  <span className="hero-pill">Бюджет ~12.000₽</span>
-                  <span className="hero-pill"><CalendarDays size={10} />3-5 дней</span>
+                  <GlassChip className="hero-pill">Бюджет ~12.000₽</GlassChip>
+                  <GlassChip className="hero-pill"><CalendarDays size={10} />3-5 дней</GlassChip>
                 </div>
               </div>
             </article>
@@ -985,7 +1001,7 @@ function HomePage({
                   {recommendations.map((item) => (
                     <article className="recommendation" key={item.title} style={{ backgroundImage: cardBackground(item.image) }} title={photoCredit(CITY_PHOTOS[item.title])}>
                       <button className="recommendation-open" type="button" aria-label={`Составить маршрут: ${item.title}`} onClick={onStart} />
-                      <span className="glass-tag">{item.category}</span>
+                      <GlassChip className="glass-tag">{item.category}</GlassChip>
                       <button
                         className="recommend-heart"
                         type="button"
@@ -994,7 +1010,7 @@ function HomePage({
                       >
                         <Heart size={12} fill={isPlaceFavorite(item.title) ? 'currentColor' : 'none'} />
                       </button>
-                      <div><strong>{item.title}</strong><small>{item.description}</small></div>
+                      <div><CityTitle>{item.title}</CityTitle><small>{item.description}</small></div>
                     </article>
                   ))}
                   {recommendations.length === 0 && (
@@ -2526,13 +2542,13 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
         <Brand /><div />
       </header>
       <div className="itinerary-hero" style={{ backgroundImage: cityBackground(preferences.city) }} title={cityPhotoCredit(preferences.city)}>
-        <span className="itinerary-category">{preferences.interests[0] || 'Путешествие'}</span>
+        <GlassChip className="itinerary-category">{preferences.interests[0] || 'Путешествие'}</GlassChip>
         <div className="itinerary-city">
           <small>{preferences.city === 'Санкт-Петербург' ? 'СЕВЕРНАЯ СТОЛИЦА РОССИИ' : 'ГОРОД В ВАШЕМ МАРШРУТЕ'}</small>
-          <strong>{preferences.city}</strong>
+          <CityTitle>{preferences.city}</CityTitle>
           <div className="itinerary-tags">
-            <span>{preferences.adults} взрослых{preferences.children ? ` · ${preferences.children} детей` : ''}</span>
-            <span><CalendarDays size={10} />{formatTripRange(preferences.startDate, preferences.endDate)}</span>
+            <GlassChip className="itinerary-tag">{preferences.adults} взрослых{preferences.children ? ` · ${preferences.children} детей` : ''}</GlassChip>
+            <GlassChip className="itinerary-tag"><CalendarDays size={10} />{formatTripRange(preferences.startDate, preferences.endDate)}</GlassChip>
           </div>
         </div>
       </div>
@@ -2747,13 +2763,13 @@ function RoutesPage({
           style={{ backgroundImage: cityBackground(trip.preferences.city) }}
         title={cityPhotoCredit(trip.preferences.city)}
       >
-        <span className="route-category">{trip.preferences.interests[0] || 'Путешествие'}</span>
+        <GlassChip className="route-category">{trip.preferences.interests[0] || 'Путешествие'}</GlassChip>
           <div className="route-card-content">
             <small>ВАШ МАРШРУТ</small>
-            <strong>{trip.preferences.city}</strong>
+            <CityTitle>{trip.preferences.city}</CityTitle>
             <div className="route-tags">
-              <span>{trip.preferences.adults} взрослых{trip.preferences.children ? ` · ${trip.preferences.children} детей` : ''}</span>
-              <span><CalendarDays size={10} />{formatTripRange(trip.preferences.startDate, trip.preferences.endDate)}</span>
+              <GlassChip className="route-tag">{trip.preferences.adults} взрослых{trip.preferences.children ? ` · ${trip.preferences.children} детей` : ''}</GlassChip>
+              <GlassChip className="route-tag"><CalendarDays size={10} />{formatTripRange(trip.preferences.startDate, trip.preferences.endDate)}</GlassChip>
             </div>
           </div>
         </button>

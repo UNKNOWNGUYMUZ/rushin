@@ -76,6 +76,150 @@
   white-space: nowrap;
 }
 
+:root {
+  --glass-chip-bg: rgba(255, 255, 255, .20);
+  --glass-chip-border: rgba(255, 255, 255, .40);
+  --glass-chip-text: rgba(255, 255, 255, .95);
+  --glass-chip-shadow: inset 0 1px 0 rgba(255, 255, 255, .35);
+  --city-title-font: "Unifix SP Demo", "Unbounded", "Segoe UI", Arial, sans-serif;
+  --city-title-weight: 400;
+  --city-title-tracking: 0;
+  --city-title-transform: none;
+}
+
+.glass-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--glass-chip-bg);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--glass-chip-border);
+  box-shadow: var(--glass-chip-shadow);
+  color: var(--glass-chip-text);
+  font: 400 10px/16px "Unbounded", sans-serif;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  box-sizing: border-box;
+  text-transform: none;
+}
+
+.glass-tag.glass-chip,
+.hero-pill.glass-chip,
+.itinerary-category.glass-chip,
+.itinerary-tag.glass-chip,
+.route-category.glass-chip,
+.route-tag.glass-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--glass-chip-border);
+  border-radius: 999px;
+  background: var(--glass-chip-bg);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: var(--glass-chip-shadow);
+  color: var(--glass-chip-text);
+  font: 400 10px/16px "Unbounded", sans-serif;
+  letter-spacing: .02em;
+  text-transform: none;
+  box-sizing: border-box;
+}
+
+.recommendation .glass-tag.glass-chip {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 9px;
+  top: 15px;
+  left: 15px;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-chip,
+  .glass-tag.glass-chip,
+  .hero-pill.glass-chip,
+  .itinerary-category.glass-chip,
+  .itinerary-tag.glass-chip,
+  .route-category.glass-chip,
+  .route-tag.glass-chip {
+    background: rgba(17, 24, 39, .48);
+  }
+}
+
+.city-title {
+  font-family: var(--city-title-font);
+  font-weight: var(--city-title-weight);
+  font-style: normal;
+  letter-spacing: var(--city-title-tracking);
+  text-transform: var(--city-title-transform);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.location .city-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 20px/24px var(--city-title-font);
+  letter-spacing: var(--city-title-tracking);
+  text-transform: var(--city-title-transform);
+}
+
+.hero-copy .city-title {
+  font: 400 28px/25px var(--city-title-font);
+}
+
+.recommendation .city-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 18px/25px var(--city-title-font);
+}
+
+.itinerary-city > .city-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  font: 400 25px/30px var(--city-title-font);
+  letter-spacing: var(--city-title-tracking);
+  text-transform: var(--city-title-transform);
+}
+
+.route-card-content > .city-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  font: 400 25px/30px var(--city-title-font);
+  letter-spacing: var(--city-title-tracking);
+  text-transform: var(--city-title-transform);
+}
+
+.city-picker-list button {
+  font-family: var(--city-title-font);
+  font-weight: var(--city-title-weight);
+  letter-spacing: var(--city-title-tracking);
+  text-transform: var(--city-title-transform);
+}
+
 .brand {
   color: var(--blue);
   font-size: 15px;
