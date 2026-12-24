@@ -1350,7 +1350,7 @@
   padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
 }
 .budget-amount {
   display: flex;
@@ -1367,10 +1367,10 @@
 }
 .budget-mode-button {
   align-self: flex-start;
-  min-height: 32px;
+  min-height: 38px;
   height: auto;
-  margin: 0;
-  padding: 4px 0;
+  margin: 6px 0 0;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -1378,11 +1378,20 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font: 500 10px/14px "Unbounded", sans-serif;
+  font: 500 11px/15px "Unbounded", sans-serif;
   white-space: nowrap;
   cursor: pointer;
   box-sizing: border-box;
   transition: opacity .15s ease;
+}
+.budget-mode-button svg {
+  flex: 0 0 14px;
+  transition: transform .25s ease;
+}
+.budget-mode-button.rotated svg { transform: rotate(180deg); }
+.budget-mode-button > span {
+  padding-bottom: 2px;
+  border-bottom: 1px dashed rgba(17, 24, 39, .45);
 }
 .budget-mode-button:active { opacity: .6; }
 .budget-mode-button:focus-visible {
@@ -1393,6 +1402,7 @@
 .budget-slider {
   position: relative;
   height: 22px;
+  margin-top: 18px;
   display: flex;
   align-items: center;
 }
@@ -1433,13 +1443,14 @@
 .budget-limits {
   display: flex;
   justify-content: space-between;
+  margin-top: 2px;
   color: #626262;
   font: 400 11px/15px "Unbounded", sans-serif;
 }
 .budget-card p {
   color: #626262;
   font: 400 11px/15.95px "Montserrat", sans-serif;
-  margin: 0;
+  margin: 8px 0 0;
 }
 .wizard-content textarea {
   width: 100%;

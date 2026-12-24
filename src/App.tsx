@@ -1659,7 +1659,7 @@ function Wizard({
               <small>{budgetMode === 'daily' ? 'на человека / день' : 'на всю поездку'}</small>
             </div>
             <button
-              className="budget-mode-button"
+              className={budgetMode === 'total' ? 'budget-mode-button rotated' : 'budget-mode-button'}
               type="button"
               onClick={() => setBudgetMode((mode) => (mode === 'daily' ? 'total' : 'daily'))}
               aria-label={
@@ -1669,7 +1669,7 @@ function Wizard({
               }
             >
               <ArrowLeftRight size={14} aria-hidden="true" />
-              {budgetMode === 'daily' ? 'Бюджет на всю поездку' : 'Бюджет с человека на день'}
+              <span>{budgetMode === 'daily' ? 'Бюджет на всю поездку' : 'Бюджет с человека на день'}</span>
             </button>
             <div className="budget-slider">
               <div className="budget-track" />
