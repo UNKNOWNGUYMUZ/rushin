@@ -1952,93 +1952,54 @@ function buildOfferCards(offers: OffersPayload | null, preferences: TripPreferen
   return { hotels, tickets }
 }
 
-function OffersLoadingScreen({
-  preferences,
+function LoadingState({
+  title,
+  subtitle,
   onBack,
+  backLabel,
 }: {
-  preferences: TripPreferences
+  title: string
+  subtitle: string
   onBack: () => void
+  backLabel: string
 }) {
-  const [activeStep, setActiveStep] = useState(0)
-  const steps = [
-    { icon: TrainFront, label: 'Сравниваем билеты: самолёт, поезд и автобус' },
-    { icon: Building2, label: 'Подбираем жильё рядом с центром' },
-  ]
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setActiveStep((current) => (current + 1) % steps.length)
-    }, 1500)
-    return () => window.clearInterval(timer)
-  }, [steps.length])
-
   return (
-    <main className="page offers-page loading-page" role="status" aria-live="polite" aria-busy="true">
+    <main className="page loading-page" role="status" aria-live="polite" aria-busy="true">
       <header className="offers-header">
-        <button className="icon-button" type="button" onClick={onBack} aria-label="Назад к параметрам поездки">
+        <button className="icon-button" type="button" onClick={onBack} aria-label={backLabel}>
           <ArrowLeft size={22} />
         </button>
         <Brand />
         <div />
       </header>
-      <p className="offers-context">
-        {preferences.city} · {formatTripRange(preferences.startDate, preferences.endDate)} · {formatGuestCount(preferences.adults, preferences.children)}
-      </p>
-      <section className="loading-hero">
-        <div className="loading-orbit" aria-hidden="true">
-          <Search size={32} />
-        </div>
-        <h1 className="loading-title">Ищем варианты поездки</h1>
-        <p className="loading-subtitle">Подбираем билеты и жильё — обычно это занимает несколько секунд</p>
+      <section className="loading-content">
+        <h1 className="loading-title">{title}</h1>
+        <p className="loading-subtitle">{subtitle}</p>
         <div className="loading-progress" aria-hidden="true"><span /></div>
-        <div className="loading-steps">
-          {steps.map((step, index) => {
-            const Icon = step.icon
-            return (
-              <div className={index === activeStep ? 'loading-step active' : 'loading-step'} key={step.label}>
-                <Icon size={16} />
-                <span>{step.label}</span>
-                <i className="loading-step-dot" aria-hidden="true" />
-              </div>
-            )
-          })}
-        </div>
       </section>
-      <div className="loading-skeleton" aria-hidden="true">
-        <div className="loading-skeleton-card tall" />
-        <div className="loading-skeleton-card" />
-        <div className="loading-skeleton-card short" />
-      </div>
-      <small className="loading-bottom-note">Не закрывайте экран — скоро покажем подходящие варианты</small>
     </main>
   )
 }
 
-function RouteGenerationScreen({
-  preferences,
-  onCancel,
-}: {
-  preferences: TripPreferences
-  onCancel: () => void
-}) {
+function OffersLoadingScreen({ onBack }: { onBack: () => void }) {
   return (
-    <main className="page loading-page generation-page" role="status" aria-live="polite" aria-busy="true">
-      <header className="offers-header">
-        <button className="icon-button" type="button" onClick={onCancel} aria-label="Отменить генерацию и вернуться к вариантам">
-          <ArrowLeft size={22} />
-        </button>
-        <Brand />
-        <div />
-      </header>
-      <p className="offers-context">
-        {preferences.city} · {formatTripRange(preferences.startDate, preferences.endDate)} · {formatGuestCount(preferences.adults, preferences.children)}
-      </p>
-      <section className="generation-content">
-        <h1 className="loading-title">Генерируем маршрут</h1>
-        <p className="loading-subtitle">Раскладываем поездку по дням с учётом интересов, темпа, бюджета и ваших пожеланий</p>
-        <div className="loading-progress" aria-hidden="true"><span /></div>
-      </section>
-    </main>
+    <LoadingState
+      title="Ищем варианты поездки"
+      subtitle="Подбираем билеты и жильё — обычно это занимает несколько секунд"
+      onBack={onBack}
+      backLabel="Назад к параметрам поездки"
+    />
+  )
+}
+
+function RouteGenerationScreen({ onCancel }: { onCancel: () => void }) {
+  return (
+    <LoadingState
+      title="Генерируем маршрут"
+      subtitle="Раскладываем поездку по дням с учётом интересов, темпа, бюджета и ваших пожеланий"
+      onBack={onCancel}
+      backLabel="Отменить генерацию и вернуться к вариантам"
+    />
   )
 }
 
@@ -2068,7 +2029,7 @@ function OffersPage({
   offersLoading: boolean
 }) {
   if (offersLoading) {
-    return <OffersLoadingScreen preferences={preferences} onBack={onBack} />
+    return <OffersLoadingScreen onBack={onBack} />
   }
 
   const cards = buildOfferCards(offers, preferences)
@@ -3508,10 +3469,7 @@ function App() {
         />
       )}
       {screen === 'generating' && (
-        <RouteGenerationScreen
-          preferences={appState.preferences}
-          onCancel={cancelGeneration}
-        />
+        <RouteGenerationScreen onCancel={cancelGeneration} />
       )}
       {screen === 'itinerary' && (activeTrip
         ? <ItineraryPage onBack={() => setScreen(itineraryOrigin)} trip={activeTrip} cards={offerCards} />
