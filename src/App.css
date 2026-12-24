@@ -102,56 +102,79 @@
   padding: 0;
 }
 
+.bottom-tab-bar,
 .bottom-nav {
+  --tab-icon-size: 24px;
+  --tab-inactive: #374151;
+  --tab-active-bg: #0055ff;
+  --tab-active-color: #ffffff;
   position: absolute;
   z-index: 20;
   left: 17px;
   right: 17px;
   bottom: calc(max(var(--vk-safe-bottom), env(safe-area-inset-bottom, 0px)) + 12px);
-  height: 46px;
+  height: 58px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 34px;
+  justify-content: space-between;
+  gap: 2px;
   padding: 6px;
-  border-radius: 21px;
+  border-radius: 999px;
   background: #fff;
   border-top: 0;
   box-shadow: none;
 }
 .nav-item {
-  flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
+  flex: 1 1 44px;
+  min-width: 44px;
+  max-width: 56px;
+  height: 46px;
   border: 0;
-  border-radius: 21px;
+  border-radius: 999px;
   background: transparent;
-  color: #53636d;
+  color: var(--tab-inactive);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0;
   font-size: 14px;
   padding: 0;
+  box-sizing: border-box;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color .15s ease, color .15s ease;
 }
-.nav-item.active {
-  background: #0351fc;
-  color: #fff;
-  flex-direction: row;
-  font-size: 14px;
-  height: 34px;
-  margin-top: 0;
-  gap: 7px;
-  flex: 0 0 99px;
-  width: 99px;
-  padding: 0 9px;
+.nav-item .tab-icon,
+.nav-item svg {
+  width: var(--tab-icon-size);
+  height: var(--tab-icon-size);
+  flex: 0 0 var(--tab-icon-size);
+  display: block;
+  stroke-width: 2;
 }
 .nav-item span {
   white-space: nowrap;
   display: none;
 }
+.nav-item.active {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  height: 46px;
+  margin-top: 0;
+  padding: 0 10px;
+  gap: 5px;
+  border-radius: 999px;
+  background: var(--tab-active-bg);
+  color: var(--tab-active-color);
+  flex-direction: row;
+}
 .nav-item.active span {
   display: inline;
-  font: 300 14px/16px "Geologica", sans-serif;
+  font: 500 10px/14px "Unbounded", sans-serif;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 .home-page {
@@ -897,10 +920,6 @@
   color: rgba(255, 255, 255, .85);
   font: 300 7px/10px "Unbounded", sans-serif;
   margin-top: 1px;
-}
-
-.nav-item.active {
-  font: 300 14px/16px "Geologica", sans-serif;
 }
 
 .app-header,
@@ -2831,24 +2850,9 @@
   border-radius: 50%;
   background: #fff;
 }
-.routes-profile {
+.routes-header-spacer {
   width: 46px;
   height: 46px;
-  padding: 1px;
-  border: 2px solid #0351fc;
-  border-radius: 50%;
-  background: #fff;
-  display: grid;
-  place-items: center;
-}
-.routes-profile span {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #eef2f8;
-  color: #53636d;
-  display: grid;
-  place-items: center;
 }
 .routes-page h1 {
   margin: 0 0 8px;
@@ -3415,18 +3419,22 @@
     min-height: 100%;
     max-height: 100%;
   }
-  .nav-item {
-    min-width: 0;
-    font-size: 8px;
-  }
-  .nav-item.active {
-    gap: 4px;
-    padding: 0 4px;
-    font-size: 10px;
-  }
 }
 
 @media (max-width: 359px) {
+  .bottom-nav {
+    left: 12px;
+    right: 12px;
+    padding: 4px;
+  }
+  .nav-item.active {
+    gap: 4px;
+    padding: 0 8px;
+  }
+  .nav-item.active span {
+    font-size: 9px;
+    line-height: 12px;
+  }
   .hero-copy strong,
   .hero-copy strong i,
   .itinerary-city > strong,

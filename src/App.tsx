@@ -229,7 +229,21 @@ function formatGuestCount(adults: number, children: number) {
   return `${adults} ${adultLabel}${childrenLabel} · всего ${people}`
 }
 
-function BottomNav({
+const TAB_ICON_SIZE = 24
+const TAB_ICON_STROKE_WIDTH = 2
+
+function BottomTabIcon({ icon: Icon }: { icon: typeof Home }) {
+  return (
+    <Icon
+      className="tab-icon"
+      size={TAB_ICON_SIZE}
+      strokeWidth={TAB_ICON_STROKE_WIDTH}
+      aria-hidden="true"
+    />
+  )
+}
+
+function BottomTabBar({
   active,
   onChange,
 }: {
@@ -245,21 +259,22 @@ function BottomNav({
   ]
 
   return (
-    <nav className="bottom-nav" aria-label="Основная навигация">
+    <nav className="bottom-nav bottom-tab-bar" aria-label="Основная навигация">
       {items.map((item) => {
-        const Icon = item.icon
+        const isActive = active === item.id
         return (
           <button
             key={item.id}
-            className={active === item.id ? 'nav-item active' : 'nav-item'}
+            className={isActive ? 'nav-item active' : 'nav-item'}
+            aria-current={isActive ? 'page' : undefined}
             onClick={() => {
               void vkHaptic('light')
               onChange(item.id)
             }}
             type="button"
           >
-            <Icon size={19} strokeWidth={2} />
-            <span>{item.label}</span>
+            <BottomTabIcon icon={item.icon} />
+            <span className="nav-label">{item.label}</span>
           </button>
         )
       })}
@@ -2712,13 +2727,11 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
 function RoutesPage({
   onOpen,
   onBack,
-  onProfile,
   onNew,
   trips,
 }: {
   onOpen: (id: string) => void
   onBack: () => void
-  onProfile: () => void
   onNew: () => void
   trips: SavedTrip[]
 }) {
@@ -2727,9 +2740,7 @@ function RoutesPage({
       <header className="routes-header">
         <button className="icon-button" type="button" onClick={onBack} aria-label="Назад"><ArrowLeft size={22} /></button>
         <span>Мои маршруты</span>
-        <button className="routes-profile" type="button" onClick={onProfile} aria-label="Профиль">
-          <span><UserRound size={20} /></span>
-        </button>
+        <div className="routes-header-spacer" aria-hidden="true" />
       </header>
       <h1>Ваши маршруты</h1>
       <p>Возвращайтесь к планам и продолжайте с того места, где остановились</p>
@@ -2765,14 +2776,12 @@ function RoutesPage({
 
 function FavoritesPage({
   onSearch,
-  onProfile,
   onExplore,
   favorites,
   onRemove,
   cards,
 }: {
   onSearch: () => void
-  onProfile: () => void
   onExplore: () => void
   favorites: FavoriteItem[]
   onRemove: (favorite: FavoriteItem) => void
@@ -2794,9 +2803,7 @@ function FavoritesPage({
       <header className="routes-header">
         <button className="icon-button" type="button" onClick={onSearch} aria-label="Поиск"><Search size={20} /></button>
         <span>ИЗБРАННОЕ</span>
-        <button className="routes-profile" type="button" onClick={onProfile} aria-label="Профиль">
-          <span><UserRound size={20} /></span>
-        </button>
+        <div className="routes-header-spacer" aria-hidden="true" />
       </header>
       <h1>Избранное</h1>
       <p>Сохранённые варианты</p>
@@ -4048,7 +4055,6 @@ function App() {
           trips={appState.trips}
           onOpen={openTrip}
           onBack={() => setScreen('home')}
-          onProfile={() => setScreen('profile')}
           onNew={startPlanning}
         />
       )}
@@ -4058,7 +4064,6 @@ function App() {
           favorites={appState.favorites}
           onRemove={(favorite) => toggleFavorite(favorite.category, favorite.title)}
           onSearch={startPlanning}
-          onProfile={() => setScreen('profile')}
           onExplore={startPlanning}
         />
       )}
@@ -4081,7 +4086,7 @@ function App() {
       {screen === 'documentation' && (
         <DocumentationPage onBack={() => setScreen('profile')} />
       )}
-      {showBottomNav && <BottomNav
+      {showBottomNav && <BottomTabBar
         active={activeNavScreen}
         onChange={(nextScreen) => nextScreen === 'wizard' ? startPlanning() : setScreen(nextScreen)}
       />}
