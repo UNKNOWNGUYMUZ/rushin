@@ -3029,7 +3029,7 @@
   .generation-page {
     display: flex;
     flex-direction: column;
-    padding: 0 20px 30px;
+    padding: 0 20px;
   }
 
   .generation-page .offers-header {
@@ -3043,7 +3043,7 @@
     z-index: 39;
     flex: 0 0 auto;
     margin: 0 -20px;
-    padding: 0 20px 14px;
+    padding: 0 20px 10px;
     background: #f6f6f6;
   }
 
@@ -3055,30 +3055,30 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    padding: 24px 0;
+    gap: 8px;
+    padding: 16px 0;
     text-align: center;
   }
 
   .generation-page .loading-title {
     margin: 0;
     color: #192534;
-    font: 500 22px/28px "Unbounded", sans-serif;
+    font: 500 20px/25px "Unbounded", sans-serif;
     text-align: center;
   }
 
   .generation-page .loading-subtitle {
     margin: 0;
-    max-width: 292px;
+    max-width: 270px;
     color: #626262;
-    font: 300 11px/17px "Unbounded", sans-serif;
+    font: 300 10px/15px "Unbounded", sans-serif;
     text-align: center;
   }
 
   .generation-page .loading-progress {
     width: min(260px, 74%);
     height: 3px;
-    margin: 6px 0 0;
+    margin: 4px 0 0;
     border-radius: 99px;
     background: #e4ebff;
     overflow: hidden;
