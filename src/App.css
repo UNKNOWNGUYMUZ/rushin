@@ -40,16 +40,39 @@
 .page::-webkit-scrollbar { display: none; }
 .image-ad-badge {
   position: absolute;
-  right: 8px;
+  left: 8px;
   bottom: 8px;
   z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
   padding: 4px 7px;
-  border-radius: 99px;
-  background: rgba(0, 0, 0, .55);
-  color: #fff;
-  font: 500 7px/10px "Unbounded", sans-serif;
-  letter-spacing: .02em;
+  border-radius: 8px;
+  font: 400 10px/12px "Montserrat", sans-serif;
+  letter-spacing: 0;
+  text-align: left;
   pointer-events: none;
+  opacity: .84;
+  overflow: hidden;
+}
+.image-ad-badge.tone-light {
+  background: rgba(255, 255, 255, .64);
+  color: rgba(17, 24, 39, .82);
+  text-shadow: 0 1px 2px rgba(255, 255, 255, .4);
+}
+.image-ad-badge.tone-dark {
+  background: rgba(17, 24, 39, .32);
+  color: rgba(255, 255, 255, .86);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+.image-ad-badge-line {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -2650,11 +2673,23 @@
 }
 .stop-card-media { position: relative; display: block; width: 100%; height: 120px; border-radius: 12px; overflow: hidden; }
 .stop-card-media img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
-.hero-card .image-ad-badge { top: 20px; right: 64px; bottom: auto; }
-.recommendation .image-ad-badge { top: 15px; right: 50px; bottom: auto; padding: 3px 6px; font-size: 6.5px; }
+.place-card-media .image-ad-badge,
+.hotel-card-media .image-ad-badge,
+.stop-card-media .image-ad-badge { padding: 4px 6px; }
+.hero-card .image-ad-badge { top: 20px; right: 64px; bottom: auto; left: auto; max-width: 190px; }
+.recommendation .image-ad-badge {
+  top: 15px;
+  right: 50px;
+  bottom: auto;
+  left: auto;
+  max-width: calc(100% - 65px);
+  padding: 3px 5px;
+  font-size: 9px;
+  line-height: 11px;
+}
 .itinerary-hero .image-ad-badge,
-.route-card .image-ad-badge { top: 16px; right: 16px; bottom: auto; }
-.place-detail-media .image-ad-badge { right: 10px; bottom: 10px; }
+.route-card .image-ad-badge { top: 16px; right: 16px; bottom: auto; left: auto; max-width: 210px; }
+.place-detail-media .image-ad-badge { left: 10px; right: auto; bottom: 10px; max-width: calc(100% - 20px); }
 .stop-card strong { color: #0351fc; font: 500 12px/16.8px "Unbounded", sans-serif; }
 .stop-card small { color: #1d2a31; font: 300 10px/15px "Unbounded", sans-serif; }
 .stop-card p { margin: 0; color: #626262; font: 300 10px/15px "Unbounded", sans-serif; }

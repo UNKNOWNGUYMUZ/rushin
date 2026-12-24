@@ -73,6 +73,7 @@ import {
   getPartnerSearchUrl,
   trackPartnerClick,
   type Partner,
+  type AdInfo,
 } from './api'
 import {
   buildLocalSmartResponse,
@@ -104,6 +105,14 @@ type Screen =
 const spbPhoto = CITY_PHOTOS['Санкт-Петербург']
 const spb = spbPhoto.src
 const HOTEL_PARTNER_URL = 'https://tutu.tpx.lu/nBddwg2B?erid=2Vtzquk5tue'
+const SHOWCASE_AD_INFO: AdInfo = {
+  isAd: true,
+  advertiserName: '«Бронирование гостиниц»',
+  legalForm: 'ООО',
+  inn: '7703389880',
+  erid: '2Vtzquk5tue',
+  url: HOTEL_PARTNER_URL,
+}
 
 const CITY_OPTIONS = [
   'Москва',
@@ -946,7 +955,7 @@ function HomePage({
               >
                 <Heart size={14} fill={isPlaceFavorite('Санкт-Петербург') ? 'currentColor' : 'none'} />
               </button>
-              <ImageAdBadge />
+              <ImageAdBadge adInfo={SHOWCASE_AD_INFO} imageUrl={spb} />
               <div className="hero-copy">
                 <small>СЕВЕРНАЯ СТОЛИЦА РОССИИ</small>
                 <strong><span>Санкт</span><i>-</i><span>Петербург</span></strong>
@@ -986,7 +995,7 @@ function HomePage({
                       >
                         <Heart size={12} fill={isPlaceFavorite(item.title) ? 'currentColor' : 'none'} />
                       </button>
-                      <ImageAdBadge />
+                      <ImageAdBadge adInfo={SHOWCASE_AD_INFO} imageUrl={item.image} />
                       <div><strong>{item.title}</strong><small>{item.description}</small></div>
                     </article>
                   ))}
@@ -1045,7 +1054,7 @@ function HomePage({
                               <small>РУСИН</small>
                             </span>
                           )}
-                          {imageUrl && <ImageAdBadge />}
+                          {imageUrl && <ImageAdBadge adInfo={SHOWCASE_AD_INFO} imageUrl={imageUrl} />}
                         </span>
                         <span className="place-card-body">
                           <span className="place-card-category">{place.category}</span>
@@ -1138,7 +1147,7 @@ function HomePage({
                     <small>РУСИН</small>
                   </span>
                 )}
-                {detailImage && <ImageAdBadge />}
+                {detailImage && <ImageAdBadge adInfo={SHOWCASE_AD_INFO} imageUrl={detailImage} />}
               </div>
               <span className="place-card-category">{selectedPlace.category} · {selectedPlace.city}</span>
               <h2>{selectedPlace.title}</h2>
@@ -1861,8 +1870,48 @@ type TicketCard = {
 
 type OfferCards = { hotels: HotelCard[]; tickets: TicketCard[] }
 
-function ImageAdBadge() {
-  return <span className="image-ad-badge">Реклама</span>
+function ImageAdBadge({ adInfo, imageUrl }: { adInfo?: AdInfo | null; imageUrl?: string | null }) {
+  const [tone, setTone] = useState<'light' | 'dark'>('light')
+  useEffect(() => {
+    if (!imageUrl) return
+    let cancelled = false
+    const probe = new Image()
+    probe.crossOrigin = 'anonymous'
+    probe.onload = () => {
+      if (cancelled) return
+      try {
+        const canvas = document.createElement('canvas')
+        canvas.width = 8
+        canvas.height = 8
+        const context = canvas.getContext('2d', { willReadFrequently: true })
+        if (!context) return
+        context.drawImage(probe, 0, 0, 8, 8)
+        const pixels = context.getImageData(0, 0, 8, 8).data
+        let luminance = 0
+        let count = 0
+        for (let index = 0; index < pixels.length; index += 4) {
+          luminance += (0.2126 * pixels[index] + 0.7152 * pixels[index + 1] + 0.0722 * pixels[index + 2]) / 255
+          count += 1
+        }
+        if (!cancelled && count > 0) setTone(luminance / count > 0.58 ? 'light' : 'dark')
+      } catch {
+        if (!cancelled) setTone('light')
+      }
+    }
+    probe.onerror = () => { if (!cancelled) setTone('light') }
+    probe.src = imageUrl
+    return () => { cancelled = true }
+  }, [imageUrl])
+
+  if (!adInfo || !adInfo.isAd) return null
+  const advertiser = [adInfo.legalForm, adInfo.advertiserName].filter(Boolean).join(' ')
+  const fullLabel = `Реклама. ${advertiser}. ИНН ${adInfo.inn}${adInfo.erid ? `. erid ${adInfo.erid}` : ''}${adInfo.url ? `. ${adInfo.url}` : ''}`
+  return (
+    <span className={`image-ad-badge tone-${tone}`} role="note" aria-label={fullLabel} title={fullLabel}>
+      <span className="image-ad-badge-line">Реклама · {advertiser}</span>
+      <span className="image-ad-badge-line">ИНН {adInfo.inn}</span>
+    </span>
+  )
 }
 
 function mergeRoundTripOffers(outbound: OffersPayload, inbound: OffersPayload | null): OffersPayload {
@@ -2191,6 +2240,7 @@ function OffersPage({
   const guestCount = preferences.adults + preferences.children
   const partnerFor = (category: Partner['category']) =>
     partners.find((partner) => partner.category === category)
+  const hotelAdInfo = partnerFor('hotel')?.adInfo ?? SHOWCASE_AD_INFO
   const acceptNotice = () => {
     setNoticeAccepted(true)
     try {
@@ -2225,7 +2275,7 @@ function OffersPage({
                       referrerPolicy="no-referrer"
                       onError={(event) => { event.currentTarget.parentElement?.style.setProperty('display', 'none') }}
                     />
-                    <ImageAdBadge />
+                    <ImageAdBadge adInfo={hotelAdInfo} imageUrl={offer.image} />
                   </div>
                 )}
                 <div className="hotel-copy">
@@ -2480,7 +2530,7 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
         <Brand /><div />
       </header>
       <div className="itinerary-hero" style={{ backgroundImage: cityBackground(preferences.city) }} title={cityPhotoCredit(preferences.city)}>
-        <ImageAdBadge />
+        <ImageAdBadge adInfo={SHOWCASE_AD_INFO} />
         <span className="itinerary-category">{preferences.interests[0] || 'Путешествие'}</span>
         <div className="itinerary-city">
           <small>{preferences.city === 'Санкт-Петербург' ? 'СЕВЕРНАЯ СТОЛИЦА РОССИИ' : 'ГОРОД В ВАШЕМ МАРШРУТЕ'}</small>
@@ -2618,7 +2668,7 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
                     {stop.image && (
                       <span className="stop-card-media">
                         <img src={stop.image} alt="" />
-                        <ImageAdBadge />
+                        <ImageAdBadge adInfo={SHOWCASE_AD_INFO} imageUrl={stop.image} />
                       </span>
                     )}
                     <strong>{stop.title}</strong>
@@ -2703,7 +2753,7 @@ function RoutesPage({
           style={{ backgroundImage: cityBackground(trip.preferences.city) }}
         title={cityPhotoCredit(trip.preferences.city)}
       >
-        <ImageAdBadge />
+        <ImageAdBadge adInfo={SHOWCASE_AD_INFO} />
         <span className="route-category">{trip.preferences.interests[0] || 'Путешествие'}</span>
           <div className="route-card-content">
             <small>ВАШ МАРШРУТ</small>

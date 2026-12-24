@@ -266,10 +266,20 @@ export async function fetchPlaces(city: string) {
   }>(`/api/places?city=${encodeURIComponent(city)}`)
 }
 
+export type AdInfo = {
+  isAd: boolean
+  advertiserName: string
+  legalForm?: string
+  inn: string
+  erid?: string | null
+  url?: string | null
+}
+
 export type Partner = {
   category: 'hotel' | 'ticket'
   name: string
   url: string
+  adInfo?: AdInfo | null
 }
 
 export async function getPartners() {
