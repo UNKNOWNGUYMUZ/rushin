@@ -1540,15 +1540,15 @@
 }
 .summary-row strong {
   color: #020617;
-  font: 600 13px/18px "Montserrat", sans-serif;
+  font: 700 13px/18px "Montserrat", sans-serif;
 }
 .summary-row small {
   color: #626262;
-  font: 400 11px/15.4px "Unbounded", sans-serif;
+  font: 300 11px/15.4px "Unbounded", sans-serif;
 }
 .summary-row em {
   color: #626262;
-  font: 400 10px/14px "Unbounded", sans-serif;
+  font: 300 10px/14px "Unbounded", sans-serif;
   font-style: normal;
 }
 .summary-pencil {
