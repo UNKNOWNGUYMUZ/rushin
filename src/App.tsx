@@ -88,6 +88,7 @@ import { getVkUserInfo, isVkMiniApp, openVkLink, shareVkText, vkHaptic, type VkU
 import { CITY_PHOTOS, CITY_PHOTO_LIST, findCityPhoto, photoCredit } from './photos'
 
 const OFFERS_NOTICE_STORAGE_KEY = 'rusin-offers-notice-accepted-v1'
+const COOKIE_NOTICE_STORAGE_KEY = 'rusin-cookie-notice-accepted-v1'
 import { placeAttribution, placeDisplayTitle } from './placeUtils'
 import './App.css'
 
@@ -3186,7 +3187,7 @@ const DOCUMENTATION_GROUPS: DocumentationGroup[] = [
           type: 'text',
           heading: '6. Cookies и локальное хранилище',
           paragraphs: [
-            '6.1. Сервис использует технические cookie и localStorage, необходимые для работы интерфейса, сохранения параметров поездки, избранного, маршрутов и факта принятия уведомления о cookie (ключ rusin-offers-notice-accepted-v1).',
+            '6.1. Сервис использует технические cookie и localStorage, необходимые для работы интерфейса, сохранения параметров поездки, избранного, маршрутов, факта согласия с использованием cookie (ключ rusin-cookie-notice-accepted-v1) и факта принятия уведомления о ценах и ответственности (ключ rusin-offers-notice-accepted-v1).',
             '6.2. Пользователь может отключить или очистить cookie и localStorage в настройках браузера или устройства. Это может ограничить работу отдельных функций, включая сохранение данных без авторизации.',
           ],
         },
@@ -3278,7 +3279,7 @@ const DOCUMENTATION_GROUPS: DocumentationGroup[] = [
           type: 'text',
           heading: '3. Локальное хранилище устройства',
           paragraphs: [
-            'Для работы Сервиса используются localStorage и технические cookie. В localStorage (ключ rusin-app-state-v1) сохраняются параметры поездки, избранное, сохранённые маршруты и офлайн-копии данных; ключ rusin-offers-notice-accepted-v1 хранит факт принятия уведомления о cookie.',
+            'Для работы Сервиса используются localStorage и технические cookie. В localStorage (ключ rusin-app-state-v1) сохраняются параметры поездки, избранное, сохранённые маршруты и офлайн-копии данных; ключ rusin-cookie-notice-accepted-v1 хранит факт согласия с использованием cookie, а ключ rusin-offers-notice-accepted-v1 — факт принятия уведомления о ценах и ответственности.',
             'Локальные данные хранятся на устройстве Пользователя до их очистки в браузере, выхода из аккаунта или удаления приложения. Пользователь может отключить или очистить локальное хранилище в настройках браузера или устройства; часть функций при этом может стать недоступной.',
           ],
         },
@@ -3677,6 +3678,13 @@ function DocumentationPage({ onBack }: { onBack: () => void }) {
 
 function App() {
   const [screen, setScreen] = useState<Screen>('home')
+  const [cookieNoticeAccepted, setCookieNoticeAccepted] = useState(() => {
+    try {
+      return window.localStorage.getItem(COOKIE_NOTICE_STORAGE_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
   const [appState, setAppState] = useState<AppState>(loadAppState)
   const [itineraryOrigin, setItineraryOrigin] = useState<Screen>('offers')
   const [backendAvailable, setBackendAvailable] = useState(false)
@@ -3741,6 +3749,15 @@ function App() {
       cancelled = true
     }
   }, [])
+
+  const acceptCookieNotice = () => {
+    setCookieNoticeAccepted(true)
+    try {
+      window.localStorage.setItem(COOKIE_NOTICE_STORAGE_KEY, '1')
+    } catch {
+      // localStorage may be unavailable
+    }
+  }
 
   const startPlanning = () => {
     setAppState((current) => ({ ...current, selections: initialOfferSelections }))
@@ -3970,7 +3987,7 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={cookieNoticeAccepted ? 'app-shell' : 'app-shell has-cookie-notice'}>
       {screen === 'home' && (
         <HomePage
           onStart={startPlanning}
@@ -4068,6 +4085,15 @@ function App() {
         active={activeNavScreen}
         onChange={(nextScreen) => nextScreen === 'wizard' ? startPlanning() : setScreen(nextScreen)}
       />}
+      {!cookieNoticeAccepted && (
+        <aside className="offers-notice cookie-notice" role="dialog" aria-label="Уведомление об использовании файлов cookie">
+          <p>
+            Сервис «Русин» использует файлы cookie и локальное хранилище для работы приложения и сохранения данных.
+            Нажимая «Согласен», вы соглашаетесь с их использованием согласно Политике конфиденциальности и Согласию на обработку данных.
+          </p>
+          <button className="offers-notice-accept" type="button" onClick={acceptCookieNotice}>Согласен</button>
+        </aside>
+      )}
     </div>
   )
 }

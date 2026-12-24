@@ -1870,6 +1870,10 @@
   font: 400 11px/16px "Montserrat", sans-serif;
 }
 .offers-page.has-notice { padding-bottom: 210px; }
+.app-shell.has-cookie-notice .offers-page.has-notice { padding-bottom: 390px; }
+.app-shell.has-cookie-notice .offers-notice:not(.cookie-notice) {
+  bottom: calc(172px + max(var(--vk-safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+}
 .offers-notice {
   position: fixed;
   left: 50%;
@@ -1914,6 +1918,9 @@
 .offers-notice-accept:focus-visible {
   outline: 2px solid #0351fc;
   outline-offset: 2px;
+}
+.cookie-notice {
+  z-index: 80;
 }
 .offers-primary:disabled { opacity: .5; cursor: not-allowed; }
 
