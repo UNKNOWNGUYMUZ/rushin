@@ -95,7 +95,7 @@ type Screen =
 
 const spbPhoto = CITY_PHOTOS['Санкт-Петербург']
 const spb = spbPhoto.src
-const OSTROVOK_PARTNER_URL = 'https://ostrovok.tpx.lu/MObWSe4P?erid=2VtzqwwkcPX'
+const HOTEL_PARTNER_URL = 'https://tutu.tpx.lu/nBddwg2B?erid=2Vtzquk5tue'
 
 const CITY_OPTIONS = [
   'Москва',
@@ -1810,10 +1810,10 @@ function OffersPage({
                     {partnerFor('hotel') && (
                       <a
                         className="partner-link"
-                        href={OSTROVOK_PARTNER_URL}
+                        href={HOTEL_PARTNER_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        aria-label={`Перейти на Островок для ${offer.title}`}
+                        aria-label={`Перейти к отелям для ${offer.title}`}
                         onClick={(event) => onPartner(partnerFor('hotel')!, offer.title, event)}
                       >
                         <ArrowRight size={15} />
@@ -2717,10 +2717,10 @@ function App() {
     void trackPartnerClick(partner.category, partner.name, offerTitle)
     if (partner.category === 'hotel') {
       if (isVkMiniApp()) {
-        await openVkLink(OSTROVOK_PARTNER_URL)
+        await openVkLink(HOTEL_PARTNER_URL)
         return
       }
-      window.location.assign(OSTROVOK_PARTNER_URL)
+      window.location.assign(HOTEL_PARTNER_URL)
       return
     }
     const searchResult = await getPartnerSearchUrl({

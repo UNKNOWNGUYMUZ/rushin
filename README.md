@@ -45,7 +45,7 @@ API доступен на `http://127.0.0.1:3001`. SQLite не требует о
 
 ## Партнёрские ссылки
 
-Отельный партнёр — Островок (`OSTROVOK_PARTNER_URL`, партнёрская ссылка с `erid`). Старые переменные `PARTNER_HOTELS_URL` и `YANDEX_TRAVEL_URL` больше не используются. Билеты — Туту (`TUTU_AFFILIATE_URL`).
+Отельный партнёр — Туту (`HOTEL_PARTNER_URL`, партнёрская ссылка с `erid`). Старые переменные `OSTROVOK_PARTNER_URL`, `PARTNER_HOTELS_URL` и `YANDEX_TRAVEL_URL` больше не используются. Билеты — Туту (`TUTU_AFFILIATE_URL`).
 
 ```dotenv
 GIGACHAT_CLIENT_ID=<Client ID из личного кабинета GigaChat>

@@ -280,14 +280,14 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, database: 'sqlite' })
 })
 
-const OSTROVOK_PARTNER_URL = process.env.OSTROVOK_PARTNER_URL?.trim()
-  || 'https://ostrovok.tpx.lu/MObWSe4P?erid=2VtzqwwkcPX'
+const HOTEL_PARTNER_URL = process.env.HOTEL_PARTNER_URL?.trim()
+  || 'https://tutu.tpx.lu/nBddwg2B?erid=2Vtzquk5tue'
 
 const partnerCatalog = [
   {
     category: 'hotel',
-    name: 'Островок',
-    url: OSTROVOK_PARTNER_URL,
+    name: 'Туту',
+    url: HOTEL_PARTNER_URL,
   },
   {
     category: 'ticket',
@@ -353,7 +353,7 @@ function buildPartnerSearchUrl(payload: PartnerSearchPayload): string | null {
   const category = payload.category
 
   if (category === 'hotel') {
-    return OSTROVOK_PARTNER_URL
+    return HOTEL_PARTNER_URL
   }
 
   if (category === 'ticket') {
