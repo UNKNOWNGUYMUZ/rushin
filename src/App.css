@@ -2893,7 +2893,7 @@
   padding: 67px 17px 100px;
   background: #f7f8f8;
 }
-.profile-header .icon-button { width: 46px; height: 46px; }
+.profile-header .icon-button { width: 40px; height: 40px; justify-self: start; }
 .profile-header-icon {
   width: 46px;
   height: 46px;
@@ -2949,12 +2949,12 @@
 .profile-docs-card:active { background: #f2f6ff; transform: scale(.985); }
 .profile-link:focus-visible,
 .profile-docs-card:focus-visible { outline: 2px solid #0351fc; outline-offset: 2px; }
-.profile-docs-card { margin-top: 18px; }
+.profile-docs-card { margin-top: 0; }
 .profile-link span { display: flex; flex-direction: column; gap: 4px; }
 .profile-link strong { color: #192534; font: 400 12px/16px "Unbounded", sans-serif; }
 .profile-link small { color: #626262; font: 300 10px/14px "Unbounded", sans-serif; }
 .profile-auth {
-  margin-top: 18px;
+  margin-top: 10px;
   padding: 16px;
   border-radius: 20px;
   background: #fff;

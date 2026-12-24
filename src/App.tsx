@@ -2848,7 +2848,7 @@ function FavoritesPage({
 }
 
 function ProfilePage({
-  onSearch,
+  onBack,
   onRoutes,
   onFavorites,
   onDocs,
@@ -2861,7 +2861,7 @@ function ProfilePage({
   authMessage,
   vkUser,
 }: {
-  onSearch: () => void
+  onBack: () => void
   onRoutes: () => void
   onFavorites: () => void
   onDocs: () => void
@@ -2882,9 +2882,9 @@ function ProfilePage({
   return (
     <main className="page profile-page">
       <header className="routes-header profile-header">
-        <button className="icon-button" type="button" onClick={onSearch} aria-label="Поиск"><Search size={20} /></button>
+        <button className="icon-button" type="button" onClick={onBack} aria-label="Назад"><ArrowLeft size={22} /></button>
         <span>Профиль</span>
-        <div className="profile-header-icon" aria-hidden="true"><UserRound size={22} fill="#0351fc" /></div>
+        <div />
       </header>
       <h1>Твои путешествия</h1>
       {(userEmail || vkUser) && (
@@ -2908,6 +2908,11 @@ function ProfilePage({
           </button>
         </>
       )}
+      <button className="profile-link profile-docs-card" type="button" onClick={onDocs}>
+        <BookOpen size={20} />
+        <span><strong>Документация</strong><small>Соглашения, лицензии и материалы проекта</small></span>
+        <ArrowRight size={18} />
+      </button>
       <section className="profile-auth">
         <h2>{userEmail ? 'Аккаунт' : vkUser ? 'Аккаунт VK' : 'Вход и синхронизация'}</h2>
         {userEmail ? (
@@ -2945,11 +2950,6 @@ function ProfilePage({
         {authMessage && <p className="profile-auth-message">{authMessage}</p>}
         {!backendAvailable && <p className="profile-auth-message">Backend сейчас недоступен. Данные остаются на устройстве.</p>}
       </section>
-      <button className="profile-link profile-docs-card" type="button" onClick={onDocs}>
-        <BookOpen size={20} />
-        <span><strong>Документация</strong><small>Соглашения, лицензии и материалы проекта</small></span>
-        <ArrowRight size={18} />
-      </button>
     </main>
   )
 }
@@ -3719,7 +3719,7 @@ function App() {
       )}
       {screen === 'profile' && (
         <ProfilePage
-          onSearch={startPlanning}
+          onBack={() => setScreen('home')}
           onRoutes={() => setScreen('routes')}
           onFavorites={() => setScreen('favorites')}
           onDocs={() => setScreen('documentation')}
