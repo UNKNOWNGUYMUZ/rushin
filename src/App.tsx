@@ -1427,12 +1427,15 @@ function Wizard({
               className="select-field"
               type="button"
               aria-expanded={originOpen}
+              aria-label={`Точка А — город отправления: ${origin}`}
               onClick={() => {
                 setOriginOpen((open) => !open)
                 setCityOpen(false)
               }}
             >
-              <MapPin size={22} /><span>{origin}</span><ChevronDown size={18} />
+              <span className="route-point-badge" aria-hidden="true">А</span>
+              <span className="select-field-value">{origin}</span>
+              <ChevronDown size={18} aria-hidden="true" />
             </button>
             {originOpen && (
               <div className="wizard-city-picker" role="dialog" aria-label="Город отправления">
@@ -1460,12 +1463,15 @@ function Wizard({
               className="select-field"
               type="button"
               aria-expanded={cityOpen}
+              aria-label={`Точка Б — город назначения: ${city}`}
               onClick={() => {
                 setCityOpen((open) => !open)
                 setOriginOpen(false)
               }}
             >
-              <Search size={22} /><span>{city}</span><ChevronDown size={18} />
+              <span className="route-point-badge" aria-hidden="true">Б</span>
+              <span className="select-field-value">{city}</span>
+              <ChevronDown size={18} aria-hidden="true" />
             </button>
             {cityOpen && (
               <div className="wizard-city-picker" role="dialog" aria-label="Список городов">

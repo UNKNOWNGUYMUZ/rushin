@@ -1018,6 +1018,26 @@
   color: #192534;
   font: 300 13px/18px "Unbounded", sans-serif;
 }
+.wizard-content .select-field .route-point-badge {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #edf3ff;
+  color: #0351fc;
+  display: grid;
+  place-items: center;
+  font: 600 11px/1 "Unbounded", sans-serif;
+  text-align: center;
+}
+.wizard-content .select-field .select-field-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .date-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .date-grid label {
   min-height: 68px;
