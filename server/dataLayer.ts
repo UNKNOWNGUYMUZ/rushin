@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { shortenPlaceTitle } from './placeTitle.js'
 import { enrichContext, enrichPlaces } from './providers/index.js'
 import { buildAviasalesLink, fetchTravelpayoutsFlights } from './providers/travelpayouts.js'
 import { buildTutuScheduleLink, fetchTutuTrainPrices } from './providers/tutuPrices.js'
@@ -31,6 +32,7 @@ export type Attraction = {
   id: string
   city: string
   title: string
+  shortTitle?: string
   category: string
   openHours: string
   seasonality: string
@@ -43,6 +45,10 @@ export type Attraction = {
   accessibility: 'full' | 'partial' | 'none' | 'unknown'
   provider?: 'static' | 'wikidata' | 'osm' | 'goskatalog' | 'egrokn'
   sourceUrl?: string
+  image?: string | null
+  imageAuthor?: string | null
+  imageLicense?: string | null
+  imageCreditUrl?: string | null
   fetchedAt?: string
 }
 
@@ -602,9 +608,13 @@ export async function collectCityPlaces(city: string): Promise<{
     seen.add(key)
     places.push(place)
   }
+  const placesWithShortTitles = places.map((place) => ({
+    ...place,
+    shortTitle: place.shortTitle || shortenPlaceTitle(place.title),
+  }))
   const notes = [...enrichment.notes]
   if (!catalog.length) notes.push('для этого города нет проверенного локального каталога мест')
-  return { places, sources: enrichment.sources, notes }
+  return { places: placesWithShortTitles, sources: enrichment.sources, notes }
 }
 
 export function offerBoardId() {

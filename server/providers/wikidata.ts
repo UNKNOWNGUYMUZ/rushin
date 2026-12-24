@@ -1,5 +1,6 @@
 import type { Attraction } from '../dataLayer.js'
 import { cached, fetchJson } from './common.js'
+import { fetchCommonsImages } from './wikimedia.js'
 
 type SparqlBinding = {
   item?: { value: string }
@@ -7,6 +8,7 @@ type SparqlBinding = {
   coord?: { value: string }
   type?: { value: string }
   website?: { value: string }
+  image?: { value: string }
 }
 
 type SparqlResponse = {
@@ -48,7 +50,7 @@ export async function fetchWikidataPlaces(
   const key = `wikidata:${city}:${center.lat.toFixed(3)}:${center.lng.toFixed(3)}:${radiusKm}`
   return cached(key, 6 * 60 * 60 * 1000, async () => {
     const query = `
-SELECT ?item ?itemLabel ?coord ?type ?website WHERE {
+SELECT ?item ?itemLabel ?coord ?type ?website ?image WHERE {
   SERVICE wikibase:around {
     ?item wdt:P625 ?coord.
     bd:serviceParam wikibase:center "Point(${center.lng} ${center.lat})"^^geo:wktLiteral.
@@ -57,6 +59,7 @@ SELECT ?item ?itemLabel ?coord ?type ?website WHERE {
   ?item wdt:P31 ?type.
   VALUES ?type { ${TYPE_IDS} }
   OPTIONAL { ?item wdt:P856 ?website. }
+  OPTIONAL { ?item wdt:P18 ?image. }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "ru,en". }
 }
 LIMIT 60`
@@ -69,6 +72,7 @@ LIMIT 60`
     )
     const fetchedAt = new Date().toISOString()
     const places: Attraction[] = []
+    const imageByPlaceId = new Map<string, string>()
 
     for (const binding of data.results?.bindings ?? []) {
       const qid = qidFromUri(binding.item?.value ?? '')
@@ -79,8 +83,11 @@ LIMIT 60`
       if (!qid || !title || !point || !meta) continue
       if (places.some((place) => place.id === `wd-${qid}`)) continue
 
+      const placeId = `wd-${qid}`
+      const imageUrl = binding.image?.value?.trim()
+      if (imageUrl) imageByPlaceId.set(placeId, imageUrl)
       places.push({
-        id: `wd-${qid}`,
+        id: placeId,
         city,
         title,
         category: meta.category,
@@ -95,8 +102,25 @@ LIMIT 60`
         accessibility: 'unknown',
         provider: 'wikidata',
         sourceUrl: `https://www.wikidata.org/wiki/${qid}`,
+        image: null,
+        imageAuthor: null,
+        imageLicense: null,
+        imageCreditUrl: null,
         fetchedAt,
       })
+    }
+
+    if (imageByPlaceId.size) {
+      const commons = await fetchCommonsImages([...imageByPlaceId.values()])
+      for (const place of places) {
+        const sourceImage = imageByPlaceId.get(place.id)
+        const image = sourceImage ? commons.get(sourceImage) : undefined
+        if (!image) continue
+        place.image = image.imageUrl
+        place.imageAuthor = image.author
+        place.imageLicense = image.license
+        place.imageCreditUrl = image.creditUrl
+      }
     }
 
     return places

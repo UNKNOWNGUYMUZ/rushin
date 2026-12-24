@@ -678,9 +678,14 @@ app.get('/api/events', (req, res) => {
   const city = typeof req.query.city === 'string' && req.query.city.trim()
     ? req.query.city.trim()
     : 'Санкт-Петербург'
+  const events = getCityEvents(city)
+  const sources: Record<string, string> = {}
+  if (events.some((event) => event.provider === 'culture')) sources.culture = 'culture.ru'
+  if (events.some((event) => event.provider === 'proculture')) sources.proculture = 'proculture'
   res.json({
     city,
-    events: getCityEvents(city),
+    events,
+    sources,
   })
 })
 

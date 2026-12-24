@@ -162,8 +162,14 @@ export type HomePlace = {
   id: string
   city: string
   title: string
+  shortTitle?: string | null
   category: string
   provider?: string
+  sourceUrl?: string
+  image?: string | null
+  imageAuthor?: string | null
+  imageLicense?: string | null
+  imageCreditUrl?: string | null
 }
 
 export type HomeEvent = {
@@ -181,6 +187,7 @@ export async function fetchEvents(city: string) {
   return request<{
     city: string
     events: HomeEvent[]
+    sources?: Record<string, string>
   }>(`/api/events?city=${encodeURIComponent(city)}`)
 }
 

@@ -33,6 +33,7 @@ import {
   Download,
   MapPin,
   CalendarDays,
+  X,
 } from 'lucide-react'
 import {
   initialOfferSelections,
@@ -81,6 +82,7 @@ import {
 } from './smartSearch'
 import { getVkUserInfo, isVkMiniApp, openVkLink, shareVkText, vkHaptic, type VkUser } from './vk'
 import { CITY_PHOTOS, CITY_PHOTO_LIST, findCityPhoto, photoCredit } from './photos'
+import { placeAttribution, placeDisplayTitle } from './placeUtils'
 import './App.css'
 
 type Screen =
@@ -442,6 +444,9 @@ function HomePage({
   const [placesSource, setPlacesSource] = useState('')
   const [events, setEvents] = useState<HomeEvent[]>([])
   const [eventsLoading, setEventsLoading] = useState(false)
+  const [eventsSource, setEventsSource] = useState('')
+  const [selectedPlace, setSelectedPlace] = useState<HomePlace | null>(null)
+  const [failedPlaceImages, setFailedPlaceImages] = useState<Record<string, boolean>>({})
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const cities = CITY_OPTIONS
   const isPlaceFavorite = (title: string) =>
@@ -450,13 +455,14 @@ function HomePage({
   useEffect(() => {
     let active = true
     setPlacesLoading(true)
+    setPlacesSource('')
     fetchPlaces(selectedCity).then(({ data }) => {
       if (!active) return
       const list = data?.places ?? []
       setPlaces(list)
       setPlacesSource(
         data?.sources
-          ? Object.values(data.sources).filter(Boolean).join(', ')
+          ? Array.from(new Set(Object.values(data.sources).filter((item): item is string => Boolean(item)))).join(', ')
           : '',
       )
       setPlacesLoading(false)
@@ -469,15 +475,30 @@ function HomePage({
   useEffect(() => {
     let active = true
     setEventsLoading(true)
+    setEventsSource('')
     fetchEvents(selectedCity).then(({ data }) => {
       if (!active) return
       setEvents(data?.events ?? [])
+      setEventsSource(
+        data?.sources
+          ? Array.from(new Set(Object.values(data.sources).filter((item): item is string => Boolean(item)))).join(', ')
+          : '',
+      )
       setEventsLoading(false)
     })
     return () => {
       active = false
     }
   }, [selectedCity])
+
+  useEffect(() => {
+    setSelectedPlace(null)
+    setFailedPlaceImages({})
+  }, [selectedCity])
+
+  const placeImage = (place: HomePlace) => (
+    place.image && !failedPlaceImages[place.id] ? place.image : null
+  )
 
   const catalog = useMemo<CatalogEntry[]>(() => {
     const cityEntries: CatalogEntry[] = CITY_OPTIONS.map((city) => {
@@ -869,13 +890,46 @@ function HomePage({
                 <h2>{activeCategory === 'Локации' ? 'Локации' : 'Места'} · {selectedCity}</h2>
                 <button type="button" onClick={onStart}>Маршрут <ArrowRight size={12} /></button>
               </div>
+              {placesSource && <small className="section-sources">Источники: {placesSource}</small>}
               <div className="places-grid">
-                {visiblePlaces.map((place) => (
-                  <button className="place-card" type="button" key={place.id} onClick={onStart}>
-                    <span className="place-card-category">{place.category}</span>
-                    <strong>{place.title}</strong>
-                  </button>
-                ))}
+                {visiblePlaces.map((place) => {
+                  const shortTitle = placeDisplayTitle(place)
+                  const imageUrl = placeImage(place)
+                  return (
+                    <button
+                      className={imageUrl ? 'place-card has-image' : 'place-card'}
+                      type="button"
+                      key={place.id}
+                      onClick={() => setSelectedPlace(place)}
+                      aria-label={`Открыть карточку места: ${shortTitle}`}
+                      title={imageUrl ? placeAttribution(place) : shortTitle}
+                    >
+                      <span
+                        className={imageUrl ? 'place-card-media' : 'place-card-media placeholder'}
+                        aria-hidden="true"
+                      >
+                        {imageUrl ? (
+                          <img
+                            src={imageUrl}
+                            alt=""
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            onError={() => setFailedPlaceImages((current) => ({ ...current, [place.id]: true }))}
+                          />
+                        ) : (
+                          <span className="place-card-placeholder">
+                            <MapPin size={20} />
+                            <small>РУСИН</small>
+                          </span>
+                        )}
+                      </span>
+                      <span className="place-card-body">
+                        <span className="place-card-category">{place.category}</span>
+                        <strong>{shortTitle}</strong>
+                      </span>
+                    </button>
+                  )
+                })}
                 {placesLoading && visiblePlaces.length === 0 && (
                   <div className="recommendation-empty">Загружаем места…</div>
                 )}
@@ -885,7 +939,6 @@ function HomePage({
                   </div>
                 )}
               </div>
-              {placesSource && <small className="places-note">Источники: {placesSource}</small>}
             </>
           )}
 
@@ -895,12 +948,15 @@ function HomePage({
                 <h2>События · {selectedCity}</h2>
                 <button type="button" onClick={onStart}>Маршрут <ArrowRight size={12} /></button>
               </div>
+              {eventsSource && <small className="section-sources">Источники: {eventsSource}</small>}
               <div className="places-grid">
                 {events.map((event) => (
                   <button className="place-card event-card" type="button" key={event.id} onClick={onStart}>
-                    <span className="place-card-category">{event.category}</span>
-                    <strong>{event.title}</strong>
-                    <small className="event-dates">{formatEventDates(event.startDate, event.endDate)}</small>
+                    <span className="place-card-body">
+                      <span className="place-card-category">{event.category}</span>
+                      <strong>{event.title}</strong>
+                      <small className="event-dates">{formatEventDates(event.startDate, event.endDate)}</small>
+                    </span>
                   </button>
                 ))}
                 {eventsLoading && events.length === 0 && (
@@ -920,6 +976,78 @@ function HomePage({
           )}
         </>
       )}
+
+      {selectedPlace && (() => {
+        const detailImage = placeImage(selectedPlace)
+        return (
+          <div className="place-detail-backdrop" role="presentation" onClick={() => setSelectedPlace(null)}>
+            <section
+              className="place-detail"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Место: ${selectedPlace.title}`}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                className="place-detail-close"
+                type="button"
+                onClick={() => setSelectedPlace(null)}
+                aria-label="Закрыть карточку места"
+              >
+                <X size={18} />
+              </button>
+              <div
+                className={detailImage ? 'place-detail-media' : 'place-detail-media placeholder'}
+                aria-hidden="true"
+              >
+                {detailImage ? (
+                  <img
+                    src={detailImage}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedPlaceImages((current) => ({ ...current, [selectedPlace.id]: true }))}
+                  />
+                ) : (
+                  <span className="place-card-placeholder">
+                    <MapPin size={26} />
+                    <small>РУСИН</small>
+                  </span>
+                )}
+              </div>
+              <span className="place-card-category">{selectedPlace.category} · {selectedPlace.city}</span>
+              <h2>{selectedPlace.title}</h2>
+              {detailImage && (
+                <p className="place-detail-credit">
+                  {placeAttribution(selectedPlace)}
+                  {selectedPlace.imageCreditUrl && (
+                    <>
+                      {' · '}
+                      <a href={selectedPlace.imageCreditUrl} target="_blank" rel="noopener noreferrer">
+                        Wikimedia Commons
+                      </a>
+                    </>
+                  )}
+                </p>
+              )}
+              {selectedPlace.sourceUrl && (
+                <a className="place-detail-source" href={selectedPlace.sourceUrl} target="_blank" rel="noopener noreferrer">
+                  Источник данных о месте
+                </a>
+              )}
+              <button
+                className="place-detail-action"
+                type="button"
+                onClick={() => {
+                  setSelectedPlace(null)
+                  onStart()
+                }}
+              >
+                Составить маршрут <ArrowRight size={12} />
+              </button>
+            </section>
+          </div>
+        )
+      })()}
     </main>
   )
 }
