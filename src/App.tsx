@@ -258,7 +258,7 @@ function BottomNav({
             }}
             type="button"
           >
-            <Icon size={19} strokeWidth={2} />
+            <Icon size={24} strokeWidth={2} />
             <span>{item.label}</span>
           </button>
         )
