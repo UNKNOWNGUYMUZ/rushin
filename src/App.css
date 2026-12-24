@@ -3893,3 +3893,89 @@
   letter-spacing: 0;
   text-transform: none;
 }
+
+.city-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 40px;
+  margin-bottom: 10px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 44px;
+  background: #fff;
+  color: #717171;
+  box-shadow: 0 2px 8px rgba(25, 37, 52, .07);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.city-search:focus-within {
+  border-color: transparent;
+  background: #fff;
+  box-shadow: 0 0 0 1px #cfd8e3, 0 2px 8px rgba(25, 37, 52, .07);
+}
+
+.city-search .search-icon,
+.city-search svg {
+  flex: 0 0 19px;
+  width: 19px;
+  height: 19px;
+  color: #717171;
+}
+
+.city-search input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #192534;
+  font: 300 10px/12px "Unbounded", sans-serif;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.city-search input::placeholder {
+  color: #717171;
+  opacity: 1;
+  font: 300 10px/12px "Unbounded", sans-serif;
+}
+
+.city-picker-list {
+  gap: 4px;
+  max-height: 252px;
+}
+
+.city-picker-list button {
+  min-height: 42px;
+  padding: 4px 12px;
+  grid-template-columns: 18px minmax(0, 1fr) 18px;
+  gap: 10px;
+  font: 400 15px/1.2 "Unbounded", sans-serif;
+  color: #192534;
+}
+
+.city-picker-list button svg {
+  width: 17px;
+  height: 17px;
+  color: #0351fc;
+}
+
+.city-picker-list button span {
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.city-picker-list button.active {
+  color: #0351fc;
+  font-weight: 400;
+}

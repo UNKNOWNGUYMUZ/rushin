@@ -757,7 +757,7 @@ function HomePage({
             </button>
           </div>
           <label className="city-search">
-            <Search size={16} aria-hidden="true" />
+            <Search className="search-icon" size={19} aria-hidden="true" />
             <input
               ref={citySearchInputRef}
               type="search"
@@ -782,9 +782,9 @@ function HomePage({
                     closeCityPicker()
                   }}
                 >
-                  <MapPin size={16} />
+                  <MapPin size={17} aria-hidden="true" />
                   <span>{city}</span>
-                  {selectedCity === city && <Check size={15} />}
+                  {selectedCity === city && <Check size={15} aria-hidden="true" />}
                 </button>
               ))
             ) : (
