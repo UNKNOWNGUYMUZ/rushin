@@ -1367,7 +1367,7 @@
 }
 .budget-mode-button {
   align-self: flex-start;
-  height: 32px;
+  height: 28px;
   border: 0;
   border-radius: 44px;
   background: #edf3ff;
@@ -1375,7 +1375,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 0 12px;
+  padding: 0 10px;
   font: 400 10px/14px "Unbounded", sans-serif;
   white-space: nowrap;
 }
