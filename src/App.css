@@ -1350,7 +1350,7 @@
   padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 10px;
 }
 .budget-amount {
   display: flex;
@@ -1367,42 +1367,21 @@
 }
 .budget-mode-button {
   align-self: flex-start;
-  min-height: 38px;
-  height: auto;
-  margin: 6px 0 0;
-  padding: 0;
+  height: 32px;
   border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: #111827;
+  border-radius: 44px;
+  background: #edf3ff;
+  color: #626262;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font: 500 11px/15px "Unbounded", sans-serif;
+  padding: 0 12px;
+  font: 500 10px/14px "Unbounded", sans-serif;
   white-space: nowrap;
-  cursor: pointer;
-  box-sizing: border-box;
-  transition: opacity .15s ease;
-}
-.budget-mode-button svg {
-  flex: 0 0 14px;
-  transition: transform .25s ease;
-}
-.budget-mode-button.rotated svg { transform: rotate(180deg); }
-.budget-mode-button > span {
-  padding-bottom: 2px;
-  border-bottom: 1px dashed rgba(17, 24, 39, .45);
-}
-.budget-mode-button:active { opacity: .6; }
-.budget-mode-button:focus-visible {
-  outline: 2px solid #0351fc;
-  outline-offset: 2px;
-  border-radius: 6px;
 }
 .budget-slider {
   position: relative;
   height: 22px;
-  margin-top: 18px;
   display: flex;
   align-items: center;
 }
@@ -1443,14 +1422,13 @@
 .budget-limits {
   display: flex;
   justify-content: space-between;
-  margin-top: 2px;
   color: #626262;
   font: 400 11px/15px "Unbounded", sans-serif;
 }
 .budget-card p {
   color: #626262;
   font: 400 11px/15.95px "Montserrat", sans-serif;
-  margin: 8px 0 0;
+  margin: 0;
 }
 .wizard-content textarea {
   width: 100%;
