@@ -434,7 +434,8 @@ function HomePage({
   vkUser: VkUser | null
 }) {
   const [activeCategory, setActiveCategory] = useState<CatalogCategory>('Все')
-  const [cityOpen, setCityOpen] = useState(false)
+  const [isCityPickerOpen, setIsCityPickerOpen] = useState(false)
+  const [citySearch, setCitySearch] = useState('')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [aiMode, setAiMode] = useState(false)
@@ -450,9 +451,44 @@ function HomePage({
   const [selectedPlace, setSelectedPlace] = useState<HomePlace | null>(null)
   const [failedPlaceImages, setFailedPlaceImages] = useState<Record<string, boolean>>({})
   const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const cityPickerRef = useRef<HTMLDivElement | null>(null)
+  const cityTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const citySearchInputRef = useRef<HTMLInputElement | null>(null)
   const cities = CITY_OPTIONS
   const isPlaceFavorite = (title: string) =>
     favorites.some((favorite) => favorite.category === 'place' && favorite.title === title)
+
+  const closeCityPicker = () => {
+    setIsCityPickerOpen(false)
+    setCitySearch('')
+  }
+
+  const normalizedCitySearch = normalizeSearchText(citySearch)
+  const filteredCities = normalizedCitySearch
+    ? cities.filter((city) => normalizeSearchText(city).includes(normalizedCitySearch))
+    : cities
+
+  useEffect(() => {
+    if (!isCityPickerOpen) return
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (cityPickerRef.current?.contains(target) || cityTriggerRef.current?.contains(target)) return
+      setIsCityPickerOpen(false)
+      setCitySearch('')
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsCityPickerOpen(false)
+        setCitySearch('')
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isCityPickerOpen])
 
   useEffect(() => {
     let active = true
@@ -652,35 +688,87 @@ function HomePage({
             ? <img src={vkUser.photo200} alt="" />
             : <UserRound size={20} />}
         </span>
-        <button className="location" type="button" onClick={() => setCityOpen((open) => !open)} aria-expanded={cityOpen}>
-          <small>Моё местоположение</small>
-          <b>{selectedCity}</b>
+        <button
+          ref={cityTriggerRef}
+          className={isCityPickerOpen ? 'location open' : 'location'}
+          type="button"
+          onClick={() => {
+            if (isCityPickerOpen) closeCityPicker()
+            else {
+              setIsCityPickerOpen(true)
+              setNotificationsOpen(false)
+            }
+          }}
+          aria-expanded={isCityPickerOpen}
+          aria-controls="city-picker"
+          aria-haspopup="dialog"
+        >
+          <span className="location-copy">
+            <small>Моё местоположение</small>
+            <b>{selectedCity}</b>
+          </span>
+          <ChevronDown className="location-arrow" size={15} aria-hidden="true" />
         </button>
-        <ChevronDown className="location-arrow" size={15} aria-hidden="true" />
-        <button className="icon-button bell-button" type="button" aria-label="Уведомления" onClick={() => setNotificationsOpen((open) => !open)}>
+        <button
+          className="icon-button bell-button"
+          type="button"
+          aria-label="Уведомления"
+          onClick={() => {
+            setNotificationsOpen((open) => !open)
+            closeCityPicker()
+          }}
+        >
           <Bell size={21} />
         </button>
       </header>
 
-      {cityOpen && (
-        <div className="city-picker" role="dialog" aria-label="Выбор города">
-          <strong>Выберите город</strong>
-          <div>
-            {cities.map((city) => (
-              <button
-                key={city}
-                type="button"
-                className={selectedCity === city ? 'active' : ''}
-                onClick={() => {
-                  onCityChange(city)
-                  setCityOpen(false)
-                }}
-              >
-                <MapPin size={16} />
-                <span>{city}</span>
-                {selectedCity === city && <Check size={15} />}
-              </button>
-            ))}
+      {isCityPickerOpen && (
+        <div className="city-picker" id="city-picker" ref={cityPickerRef} role="dialog" aria-label="Выбор города">
+          <div className="city-picker-head">
+            <strong>Выберите город</strong>
+            <button
+              className="city-picker-close"
+              type="button"
+              onClick={closeCityPicker}
+              aria-label="Закрыть выбор города"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <label className="city-search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              ref={citySearchInputRef}
+              type="search"
+              value={citySearch}
+              onChange={(event) => setCitySearch(event.target.value)}
+              placeholder="Поиск города..."
+              aria-label="Поиск города"
+              autoComplete="off"
+            />
+          </label>
+          <div className="city-picker-list" role="listbox" aria-label="Список городов">
+            {filteredCities.length > 0 ? (
+              filteredCities.map((city) => (
+                <button
+                  key={city}
+                  type="button"
+                  role="option"
+                  aria-selected={selectedCity === city}
+                  className={selectedCity === city ? 'active' : ''}
+                  onClick={() => {
+                    onCityChange(city)
+                    closeCityPicker()
+                  }}
+                >
+                  <MapPin size={16} />
+                  <span>{city}</span>
+                  {selectedCity === city && <Check size={15} />}
+                </button>
+              ))
+            ) : (
+              <div className="city-picker-empty" role="status">Город не найден</div>
+            )}
           </div>
         </div>
       )}
