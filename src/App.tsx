@@ -2107,10 +2107,6 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
           ? 'Маршрут сохранён на этом устройстве.'
           : 'Сохранение внутри приложения: план и адреса без интернета.'}
         </small>
-        <div className="saved-route-note">
-          <Map size={20} />
-          <div><strong>Профиль → Мои маршруты</strong><small>{offlineSaved ? 'Маршрут сохранён офлайн на этом устройстве.' : 'Здесь будет доступен маршрут после сохранения офлайн.'}</small></div>
-        </div>
       </section>
     </main>
   )

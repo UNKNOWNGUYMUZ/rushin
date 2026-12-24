@@ -2344,18 +2344,6 @@
 .download-action { background: #fff; color: #0351fc; }
 .offline-action { background: #0351fc; color: #fff; }
 .take-itinerary > small { color: #626262; font: 300 9px/13.5px "Unbounded", sans-serif; }
-.saved-route-note {
-  display: flex;
-  gap: 10px;
-  padding: 16px;
-  border-radius: 20px;
-  background: #fff;
-  color: #0351fc;
-}
-.saved-route-note > svg { flex: 0 0 auto; }
-.saved-route-note div { display: flex; flex-direction: column; gap: 5px; }
-.saved-route-note strong { font: 600 11px/15px "Unbounded", sans-serif; }
-.saved-route-note small { color: #626262; font: 300 9px/13.5px "Unbounded", sans-serif; }
 
 .routes-page {
   padding: 67px 17px 100px;
