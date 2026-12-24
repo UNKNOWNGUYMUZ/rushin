@@ -955,7 +955,6 @@ function HomePage({
               >
                 <Heart size={14} fill={isPlaceFavorite('Санкт-Петербург') ? 'currentColor' : 'none'} />
               </button>
-              <ImageAdBadge adInfo={SHOWCASE_AD_INFO} imageUrl={spb} />
               <div className="hero-copy">
                 <small>СЕВЕРНАЯ СТОЛИЦА РОССИИ</small>
                 <strong><span>Санкт</span><i>-</i><span>Петербург</span></strong>
@@ -995,7 +994,6 @@ function HomePage({
                       >
                         <Heart size={12} fill={isPlaceFavorite(item.title) ? 'currentColor' : 'none'} />
                       </button>
-                      <ImageAdBadge adInfo={SHOWCASE_AD_INFO} imageUrl={item.image} />
                       <div><strong>{item.title}</strong><small>{item.description}</small></div>
                     </article>
                   ))}
@@ -1054,7 +1052,6 @@ function HomePage({
                               <small>РУСИН</small>
                             </span>
                           )}
-                          {imageUrl && <ImageAdBadge adInfo={SHOWCASE_AD_INFO} imageUrl={imageUrl} />}
                         </span>
                         <span className="place-card-body">
                           <span className="place-card-category">{place.category}</span>
@@ -1147,7 +1144,6 @@ function HomePage({
                     <small>РУСИН</small>
                   </span>
                 )}
-                {detailImage && <ImageAdBadge adInfo={SHOWCASE_AD_INFO} imageUrl={detailImage} />}
               </div>
               <span className="place-card-category">{selectedPlace.category} · {selectedPlace.city}</span>
               <h2>{selectedPlace.title}</h2>
@@ -2530,7 +2526,6 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
         <Brand /><div />
       </header>
       <div className="itinerary-hero" style={{ backgroundImage: cityBackground(preferences.city) }} title={cityPhotoCredit(preferences.city)}>
-        <ImageAdBadge adInfo={SHOWCASE_AD_INFO} />
         <span className="itinerary-category">{preferences.interests[0] || 'Путешествие'}</span>
         <div className="itinerary-city">
           <small>{preferences.city === 'Санкт-Петербург' ? 'СЕВЕРНАЯ СТОЛИЦА РОССИИ' : 'ГОРОД В ВАШЕМ МАРШРУТЕ'}</small>
@@ -2668,7 +2663,6 @@ function ItineraryPage({ onBack, trip, cards }: { onBack: () => void; trip: Save
                     {stop.image && (
                       <span className="stop-card-media">
                         <img src={stop.image} alt="" />
-                        <ImageAdBadge adInfo={SHOWCASE_AD_INFO} imageUrl={stop.image} />
                       </span>
                     )}
                     <strong>{stop.title}</strong>
@@ -2753,7 +2747,6 @@ function RoutesPage({
           style={{ backgroundImage: cityBackground(trip.preferences.city) }}
         title={cityPhotoCredit(trip.preferences.city)}
       >
-        <ImageAdBadge adInfo={SHOWCASE_AD_INFO} />
         <span className="route-category">{trip.preferences.interests[0] || 'Путешествие'}</span>
           <div className="route-card-content">
             <small>ВАШ МАРШРУТ</small>
