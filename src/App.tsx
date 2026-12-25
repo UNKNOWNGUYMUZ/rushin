@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -84,7 +84,7 @@ import {
   type CatalogEntry,
   type SmartSearchResponse,
 } from './smartSearch'
-import { getVkUserInfo, isVkMiniApp, openVkLink, shareVkText, vkHaptic, type VkUser } from './vk'
+import { getVkUserInfo, shareVkText, vkHaptic, type VkUser } from './vk'
 import { CITY_PHOTOS, CITY_PHOTO_LIST, findCityPhoto, photoCredit } from './photos'
 
 const OFFERS_NOTICE_STORAGE_KEY = 'rusin-offers-notice-accepted-v1'
@@ -2214,7 +2214,7 @@ function OffersPage({
   onToggleFavorite: (category: OfferCategory, title: string) => void
   preferences: TripPreferences
   partners: Partner[]
-  onPartner: (partner: Partner, offerTitle: string, event: MouseEvent<HTMLAnchorElement>) => void
+  onPartner: (partner: Partner, offerTitle: string) => void
   offers: OffersPayload | null
   offersLoading: boolean
 }) {
@@ -2225,6 +2225,26 @@ function OffersPage({
       return false
     }
   })
+  const [ticketPartnerUrl, setTicketPartnerUrl] = useState<string | null>(null)
+  useEffect(() => {
+    const ticketPartner = partners.find((partner) => partner.category === 'ticket')
+    if (!ticketPartner) {
+      setTicketPartnerUrl(null)
+      return
+    }
+    let cancelled = false
+    setTicketPartnerUrl(null)
+    void getPartnerSearchUrl({
+      category: 'ticket',
+      city: preferences.city,
+      startDate: preferences.startDate,
+      endDate: preferences.endDate,
+      origin: preferences.origin || 'Москва',
+    }).then((result) => {
+      if (!cancelled && result.data?.url) setTicketPartnerUrl(result.data.url)
+    })
+    return () => { cancelled = true }
+  }, [partners, preferences.city, preferences.startDate, preferences.endDate, preferences.origin])
   if (offersLoading) {
     return <OffersLoadingScreen onBack={onBack} />
   }
@@ -2296,7 +2316,7 @@ function OffersPage({
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`Перейти к отелям для ${offer.title}`}
-                        onClick={(event) => onPartner(partnerFor('hotel')!, offer.title, event)}
+                        onClick={() => onPartner(partnerFor('hotel')!, offer.title)}
                       >
                         <ArrowRight size={15} />
                       </a>
@@ -2365,11 +2385,11 @@ function OffersPage({
                     {partnerFor('ticket') && (
                       <a
                         className="partner-link"
-                        href={partnerFor('ticket')!.url}
+                        href={ticketPartnerUrl || partnerFor('ticket')!.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`Перейти к партнёру для ${ticket.title}`}
-                        onClick={(event) => onPartner(partnerFor('ticket')!, ticket.title, event)}
+                        onClick={() => onPartner(partnerFor('ticket')!, ticket.title)}
                       >
                         <ArrowRight size={15} />
                       </a>
@@ -3954,36 +3974,9 @@ function App() {
     return () => { cancelled = true }
   }, [screen, appState.preferences])
 
-  const handlePartnerClick = async (
-    partner: Partner,
-    offerTitle: string,
-    event: MouseEvent<HTMLAnchorElement>,
-  ) => {
-    event.preventDefault()
+  const handlePartnerClick = (partner: Partner, offerTitle: string) => {
     void vkHaptic('light')
     void trackPartnerClick(partner.category, partner.name, offerTitle)
-    if (partner.category === 'hotel') {
-      if (isVkMiniApp()) {
-        await openVkLink(HOTEL_PARTNER_URL)
-        return
-      }
-      window.location.assign(HOTEL_PARTNER_URL)
-      return
-    }
-    const searchResult = await getPartnerSearchUrl({
-      category: partner.category,
-      city: appState.preferences.city,
-      startDate: appState.preferences.startDate,
-      endDate: appState.preferences.endDate,
-      offerTitle,
-      origin: appState.preferences.origin || 'Москва',
-    })
-    const targetUrl = searchResult.data?.url || partner.url
-    if (isVkMiniApp()) {
-      await openVkLink(targetUrl)
-      return
-    }
-    window.location.assign(targetUrl)
   }
 
   return (
